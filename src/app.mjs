@@ -261,8 +261,9 @@ function selectPose(key){
   pose=key;needsFrame=true;text('shot',(tab==='action'?actionViews:pianoViews)[key]);cameraTools();stage?.preset(key)
   if(leavingStudy){cancelAnimationFrame(swingFrame);coverButton(0);setCover(0)}
 }
+let starting=false
 function stateButton(){
-  const label=playing?'Pause':'Play'
+  const label=playing||starting?'Pause':'Play'
   icon($('play').firstElementChild,label.toLowerCase())
   $('play').title=label+' (space)';$('play').setAttribute('aria-label',label)
   document.body.dataset.playing=String(playing)
@@ -284,20 +285,26 @@ function stop(tail=false){
   clearStrikeNotice()
   run++;pointers.clear()
   if(playing)at=clamp(audio.position(),0,song.duration)
-  playing=false;audio.stop(tail);stateButton();inspector.clear();captured.clear()
+  starting=false;playing=false;audio.stop(tail);stateButton();inspector.clear();captured.clear()
   live.clear();held.clear();midiAccess?.clearKeys();slowTest=null;needsFrame=true
 }
 async function play(){
   if(!song)return
   clearStrikeNotice()
   const r=++run
+  starting=true;stateButton();audio.loadingScore(true)
+  warmPiano()
   try{
     await audio.unlock()
     if(run!==r)return
+    starting=false
     if(at>=song.duration-.015)at=0
     inspector.clear();slowTest=null;live.clear();held.clear();midiAccess?.clearKeys();captured.clear()
+    // Retain the lead-in for the key stroke. Skip only excess silence
+    // before the first note of a featured performance on an initial Play.
+    if(!at&&song.performanceID)at=Math.max(0,(song.strokes[0]?.start||0)-.10)
     playing=true;audio.go(song,at,manualStops());syncPedals();stateButton()
-  }catch(err){fail(err)}
+  }catch(err){if(run===r){stop();fail(err)}}
 }
 function seek(t){
   if(!song)return
@@ -376,7 +383,7 @@ async function show(view){
   if(tab!=='action')stage?.setFallboard(+$('coverPosition').value/100)
   needsFrame=true
 }
-$('play').onclick=()=>{dismiss();if(playing)stop();else play()}
+$('play').onclick=()=>{dismiss();if(playing||starting)stop();else play()}
 for(const [id,step] of [['next',1],['previous',-1]])$(id).onclick=()=>choose((index+step+library.length)%library.length,playing)
 $('seek').oninput=e=>seek(+e.target.value)
 $('import').onclick=()=>$('file').click()
@@ -691,14 +698,14 @@ function chooseRoom(){
 }
 function settings(){
   const voice=+$('voice').value
-  const lune=$('engine').value==='lune'
+  const lune=$('engine').value!=='physical',studio=$('engine').value==='studio'
   const label=voice===0?(lune?'Lune II':'Calibrated'):(voice>0?'Brighter ':'Softer ')+Math.abs(voice)+'%'
   text('voiceValue',label)
   $('voice').setAttribute('aria-valuetext',label)
   for(const k of ['room','actionNoise','tempo'])text(k+'Value',$(k).value+'%')
   setRange('mobileVolume',$('volume').value);text('mobileVolumeValue',$('volume').value+'%')
   const concert=$('stopType').value==='concert'
-  audio.adjust({lune,hall:roomType,concert,voice:voice/100,gain:playerGain(+$('volume').value),mix:+$('room').value/100,mechanical:+$('actionNoise').value/100})
+  audio.adjust({lune,studio,hall:roomType,concert,voice:voice/100,gain:playerGain(+$('volume').value),mix:+$('room').value/100,mechanical:+$('actionNoise').value/100})
   if(voice!==priorVoice||concert!==aux.concert){
     aux.concert=concert
     priorVoice=voice
@@ -857,7 +864,7 @@ function scorePedal(cc){
 }
 const currentPedal=()=>scorePedal(64)?.down||false
 const moveTray=pedalMotion()
-let lastDraw=-1
+let lastDraw=-1,lastFrame=0,frameMs=1000/60
 function updatePlayback(){
   if(!playing)return
   at=clamp(audio.position(),0,song.duration)
@@ -876,6 +883,11 @@ document.addEventListener('visibilitychange',()=>{
 })
 function draw(t){
   requestAnimationFrame(draw)
+  // Predict one display refresh, never accumulate animation time. A
+  // dropped frame simply takes the pose at the new audio timestamp.
+  const interval=t-lastFrame
+  if(interval>4&&interval<36)frameMs+=.15*(interval-frameMs)
+  lastFrame=t
   updatePlayback()
   const time=audio.now()
   const hold=scorePedal(66)
@@ -890,18 +902,19 @@ function draw(t){
     stage?.update(parts,pedal,time,lastSelected,false,aux)
     return
   }
-  if(!needsFrame&&t-lastDraw<1000/50&&tab!=='action'&&!stage?.navigating)return
+  if(!needsFrame&&t-lastDraw<(playing?15:20)&&tab!=='action'&&!stage?.navigating)return
   lastDraw=t
   parts.clear()
   let selected
   if(song&&!slowTest&&(playing||at>0&&at<song.duration&&!live.size)){
-    const strokes=song.strokes,end=atOrBefore(strokes,at,'start')
+    const poseTime=playing?audio.motionTime(Math.min(frameMs,22)/1000):at
+    const strokes=song.strokes,end=atOrBefore(strokes,poseTime,'start')
     for(let i=end;i>=0;i--){
       const n=strokes[i]
-      if(at-n.latestEnd>3.1)break
+      if(poseTime-n.latestEnd>3.1)break
       if(parts.has(n.midi))continue
-      if(at>n.end+.14&&at-n.time>3)continue
-      const s=sample(n,at,aux.captured.has(n.midi)?1:pedal)
+      if(poseTime>n.end+.14&&poseTime-n.time>3)continue
+      const s=sample(n,poseTime,aux.captured.has(n.midi)?1:pedal)
       parts.set(n.midi,s)
       if(!selected||s.elapsed-selected.elapsed<.026&&s.velocity>selected.velocity)selected=s
     }
@@ -936,7 +949,16 @@ function draw(t){
 }
 let lastSelected=sample(single().n,0,false)
 const request=new URLSearchParams(location.search)
-if(request.get('engine')==='physical')$('engine').value='physical'
+if(['physical','studio'].includes(request.get('engine')))$('engine').value=request.get('engine')
+// Warm the selected bank while the visitor explores the piano. On a
+// metered connection, wait for an explicit request to play.
+function warmPiano(){
+  if($('engine').value==='lune')audio.warmBank()
+}
+if(!navigator.connection?.saveData&&!globalThis.luneRead){
+  if(window.requestIdleCallback)requestIdleCallback(warmPiano,{timeout:1800})
+  else setTimeout(warmPiano,350)
+}
 if(request.get('room')==='dry')$('venue').value='dry'
 if(request.get('action')==='0')setRange('actionNoise',0)
 setRange('sustainDepth',Math.round(defaults.sustain*100))

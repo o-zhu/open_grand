@@ -9,7 +9,7 @@ import concerts from './concerts.json' with {type:'json'}
 const original={pires:5,cho:2}
 export function masterID(song,value,held={}){
   const id=song.performanceID
-  if(!id||song.tempo!==1||song.continuous||value.hall!==2||value.mix<settings.mix||
+  if(!value.studio||!id||song.tempo!==1||song.continuous||value.hall!==2||value.mix<settings.mix||
      value.voice||held[66]||held[67])return null
   const pedal=Number(held[64]||0)
   if(concerts[id]&&pedal===concertPreset.sustain)return id

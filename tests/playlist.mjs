@@ -46,7 +46,7 @@ try{
   assert.equal(await title(),'Vesper Bells')
   await end()
   await click('play')
-  await p.waitForSelector('body[data-playing=false]')
+  await p.waitForSelector('body[data-playing=false] #play[aria-label=Play]')
   assert.equal(await title(),'Vesper Bells')
   assert(+await p.inputValue('#seek')>10)
   await click('loop')

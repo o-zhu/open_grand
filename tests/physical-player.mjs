@@ -131,7 +131,7 @@ async function test(){
   // A late concert load failure after switching back must not start a sampler.
   audio.adjust({gain:value.gain})
   await audio.go(stock,0,held)
-  audio.adjust({lune:true})
+  audio.adjust({lune:true,studio:true})
   assert.equal(level.value,0)
   assert.deepEqual(reads,['recital-pires-0.bin'])
   audio.adjust({lune:false})

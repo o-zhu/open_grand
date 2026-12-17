@@ -20,11 +20,12 @@ class ConcertGrand extends AudioWorkletProcessor{
         // A seek can replace the entire WASM memory with a prepared image.
         this.plate.set(data.plate)
         if(data.state)e.apply(data.value)
+        this.when=data.when||0
         this.running=true
         this.port.postMessage({type:'anchor',id:data.id,context:currentTime,pos:e.clock/sampleRate})
       }
       if(data.type==='stop'){
-        e.clear(true);this.running=false
+        e.clear(true);this.running=false;this.when=0
         this.plate.set(data.plate)
         if(this.inspect)this.port.postMessage({type:'board',energy:this.energy.fill(0)})
       }
@@ -38,7 +39,12 @@ class ConcertGrand extends AudioWorkletProcessor{
     const e=this.engine
     if(this.running||e.cross<e.fade){
       const [left,right]=outputs[0]
-      e.render(left,right)
+      // Lune II schedules its samples slightly in the future. Start the
+      // parallel board and action on that same sample, not at message arrival.
+      const skip=Math.max(0,Math.round(((this.when||0)-currentTime)*sampleRate))
+      if(skip>=left.length)return true
+      this.when=0
+      e.render(left,right,skip,left.length-skip)
       this.count-=left.length
       if(this.inspect&&this.count<=0){
         this.port.postMessage({type:'board',energy:e.energy(this.energy)})

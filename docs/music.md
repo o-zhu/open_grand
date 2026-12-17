@@ -27,7 +27,13 @@ events used for playback. The original miniature is stored in MusicXML.
 
 ## What you hear
 
-**Sound → Reset sound** selects the featured Lune II renders. Each uses
+**Sound → Reset sound** selects Lune II · Live. It plays every score from
+the same reusable piano sample bank. Once the bank and selected score
+are loaded, the browser can play that piece without fetching any more
+music. Selecting another piece can still require a score download.
+
+**Sound → Sound engine → Lune II · Studio** selects the optional prepared
+renders. Each uses
 the reconstructed MIDI and edited piano samples. The [build](../tools/build.mjs)
 checks the MIDI against the [render manifest](../src/audio/concerts.json).
 The [player](../src/audio/lune-concert.mjs) decodes 24-bit, 48 kHz stereo

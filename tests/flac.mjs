@@ -32,10 +32,16 @@ try{
     return readFileSync(dir+'/'+name)
   }
   if(!safari&&!portable){
+    await click('sound')
+    await p.selectOption('#engine','studio')
+    await click('sound')
     const track=await download('flac','concert.flac')
     assert.equal(track.toString('ascii',0,4),'fLaC')
     assert.equal(track.readUInt32BE(22),6155664)
     console.log('Full Chopin performance',track.length)
+    await click('sound')
+    await p.selectOption('#engine','lune')
+    await click('sound')
   }
   const midi=writeMidi({header:{format:0,numTracks:1,ticksPerBeat:480},tracks:[[
     {deltaTime:0,type:'noteOn',channel:0,noteNumber:60,velocity:84},

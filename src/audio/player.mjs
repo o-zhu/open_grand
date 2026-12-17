@@ -2,7 +2,7 @@ import {loadBank} from './lune-assets.mjs'
 import {masterID,prepareConcert,exportConcert} from './lune-concert.mjs'
 import {LuneSampler} from './lune-sampler.mjs'
 import {withFlac} from './flac-client.mjs'
-import {wav,normalGain,stereoPeak} from './wave.mjs'
+import {renderPiano} from './lune-export.mjs'
 import {scale} from './scale.mjs'
 import {settings,concertPreset,PEDAL} from './sequence.mjs'
 import {voicing} from './voicing.mjs'
@@ -35,7 +35,22 @@ export function watchVibrations(fn){
   observer=fn
   post({type:'watchPlate',plate:fn?++serial:0})
 }
-export const heardTime=()=>now()-(context?.outputLatency||context?.baseLatency||0)
+// Translate the render clock to the sound reaching the output device.
+// Some browsers report the render head itself as the output timestamp,
+// even with wireless latency. Keep the reported device delay in that case.
+export function heardTime(){
+  const current=now()
+  if(!context)return current
+  const latency=context.outputLatency||context.baseLatency||0
+  const stamp=context.getOutputTimestamp?.()
+  if(stamp?.contextTime>0&&stamp.performanceTime>0&&context.state==='running'){
+    const age=(performance.now()-stamp.performanceTime)/1000
+    const output=stamp.contextTime+age
+    if(age>=-.01&&age<.1&&current-output>=latency-.012&&current-output<1)
+      return Math.min(current,output)
+  }
+  return current-latency
+}
 function observed(data){
   try{
     if(observer&&serial===data.id)observer(data)
@@ -57,11 +72,25 @@ function monitor(on){
   monitoring=on
   modelControls()
 }
+let compatibilityStart=0
 let context,node,bus,ready,engine,start,version=0,pausedAt=0,playing=false
 let fail=()=>{}
 export function onAudioError(f){fail=f}
 export const now=()=>context?.currentTime??performance.now()/1000
-export const position=()=>playing&&start?Math.max(pausedAt,start.pos+now()-start.context-(context.outputLatency||context.baseLatency||0)):pausedAt
+function scoreClock(){
+  // Never run a stroke backwards if a latency estimate jitters.
+  const cursor=start.pos+heardTime()-start.context
+  return start.last=Math.max(start.last??-Infinity,cursor)
+}
+export const position=()=>playing&&start?Math.max(pausedAt,scoreClock()):pausedAt
+export function motionTime(lead){
+  // A score can have a hammer impact exactly at zero. Its key must stay
+  // at rest while loading, then travel through the negative-time pickup.
+  if(!playing)return pausedAt
+  if(!start)return pausedAt||-Infinity
+  const t=scoreClock()+lead
+  return pausedAt?Math.max(pausedAt,t):t
+}
 function post(data){
   if(!node)return
   if(data.type==='play'||data.type==='stop'){
@@ -70,11 +99,12 @@ function post(data){
   }
   if(!engine){node.port.postMessage(data,data.state?[data.state.memory]:[]);return}
   if(data.type==='play'){
+    compatibilityStart=data.when||0
     engine.scheduleFrom(data.events,data.start,data.state,data.held)
     if(data.state)engine.apply(data.value)
     start={pos:engine.clock/context.sampleRate,context:now()}
   }
-  if(data.type==='stop'){engine.clear(true);energy.fill(0)}
+  if(data.type==='stop'){compatibilityStart=0;engine.clear(true);energy.fill(0)}
   if(data.plate!==undefined)capture.set(data.plate)
   if(data.type==='live')engine.send(data.events)
   if(data.type==='settings')engine.apply(data.value,true)
@@ -108,7 +138,10 @@ async function setup(){
     capture=new PlateCapture(engine.synth.d,context.sampleRate,observed,1)
     node=context.createScriptProcessor(1024,0,2)
     node.onaudioprocess=({outputBuffer:b,playbackTime})=>{
-      engine.render(b.getChannelData(0),b.getChannelData(1))
+      const skip=Math.max(0,Math.round((compatibilityStart-(playbackTime||now()))*context.sampleRate))
+      if(skip>=b.length)return
+      compatibilityStart=0
+      engine.render(b.getChannelData(0),b.getChannelData(1),skip,b.getChannelData(0).length-skip)
       if(inspect)engine.energy(energy)
       if(capture.id)capture.read((playbackTime||now())+b.duration,true)
     }
@@ -147,8 +180,12 @@ export function adjust(updates){
   }
 }
 let sampler,keyboard,render,current,mode,seek,stops={64:concertPreset.sustain}
+export function warmBank(){
+  // A failed speculative load is retried on demand.
+  loadBank().catch(()=>{})
+}
 async function instrument(){
-  const bank=await loadBank(context)
+  const bank=await loadBank()
   if(!sampler){
     sampler=new LuneSampler(context,context.destination,bank)
     sampler.adjust(value)
@@ -173,6 +210,18 @@ export function midiStrike(clear){
   if(playing)return
   if(!keyboard)monitor(true)
   else if(clear)monitor(false)
+}
+let loadingTimer
+export function loadingScore(active){
+  clearTimeout(loadingTimer)
+  const status=document.getElementById?.('preparing')
+  if(status)status.hidden=true
+  if(!active){delete document.body.dataset.seeking;return}
+  document.body.dataset.seeking='true'
+  if(status)loadingTimer=setTimeout(()=>{
+    status.textContent=value.lune&&!mode?'Loading the piano…':'Preparing playback…'
+    status.hidden=false
+  },450)
 }
 function silence(keepKeys=false){
   monitor(false)
@@ -222,7 +271,7 @@ export async function go(song,t,held={},interactive=false,keepKeys=false){
   post({type:'stop'})
   current=song;stops={...held};mode=!value.lune||interactive?null:masterID(song,value,held)
   pausedAt=t;start=null;playing=true
-  document.body.dataset.seeking='true'
+  loadingScore(true)
   delete document.body.dataset.seekMode
   try{
     if(!value.lune){
@@ -246,15 +295,19 @@ export async function go(song,t,held={},interactive=false,keepKeys=false){
     const concert=mode?await prepareConcert(context,mode,t):null
     if(!concert)await instrument()
     if(ticket!==version)return
-    const when=now()+.024
+    // Leave enough time for a zero-time hammer to travel to the string.
+    const pickup=t===0?-(song.strokes?.[0]?.start||0):0
+    const epoch=()=>now()+Math.max(.024,pickup)
+    let when
     if(concert){
+      when=epoch()
       render=concert.start(when,value,()=>{
         if(ticket===version)go(song,position(),stops,true)
       })
-    }else sampler.go(song,t,when,held)
+    }else when=sampler.go(song,t,epoch,held)
     // The mechanical model keeps driving the action and soundboard displays.
     // Synchronize the visible score to the actual sound's start time.
-    post({type:'play',id:-1,start:t,events:song.events})
+    post({type:'play',id:-1,start:t,when,events:song.events})
     start={pos:t,context:when}
     document.body.dataset.lune=mode||'keyboard'
   }catch(error){
@@ -263,13 +316,13 @@ export async function go(song,t,held={},interactive=false,keepKeys=false){
     if(mode)return go(song,t,held,true)
     stop();fail(error)
   }finally{
-    if(ticket===version)delete document.body.dataset.seeking
+    if(ticket===version)loadingScore(false)
   }
 }
 export function stop(tail=false){
   pausedAt=position()
   playing=false;start=null;version++
-  delete document.body.dataset.seeking
+  loadingScore(false)
   // Dragging the playhead to the end can finish the score before the seek
   // returns. There is no tail to preserve in that case.
   if(!tail||seek){silence();energy.fill(0);post({type:'stop'})}
@@ -307,7 +360,7 @@ export function live(events){
   for(const [t,...rest] of events)pendingKeys.events.push([t+offset,...rest])
 }
 export async function bounce(song,progress,signal,held={},flac=false){
-  const rate=48000,options={...value,gain:settings.gain}
+  const options={...value,gain:settings.gain}
   held={...held}
   await primed
   signal.throwIfAborted()
@@ -318,21 +371,7 @@ export async function bounce(song,progress,signal,held={},flac=false){
   const id=masterID(song,options,held)
   if(id&&flac)return withFlac(signal,stream=>exportConcert(id,options,progress,signal,stream))
   if(id)return exportConcert(id,options,progress,signal)
-  if(song.duration>720)throw Error('For this long piece, reset sound before exporting the full concert version.')
-  const offline=new OfflineAudioContext(2,Math.ceil((song.duration+5)*rate),rate)
-  progress(.05)
-  const piano=new LuneSampler(offline,offline.destination,await loadBank(offline))
-  signal.throwIfAborted()
-  piano.adjust(options)
-  piano.go(song,0,0,held)
-  progress(.4)
-  const buffer=await offline.startRendering()
-  signal.throwIfAborted()
-  progress(.95)
-  const left=buffer.getChannelData(0),right=buffer.getChannelData(1)
-  if(flac)return withFlac(signal,async stream=>{
-    await stream.start(buffer.length)
-    await stream.write(left,right,normalGain(stereoPeak(left,right)))
-  })
-  return new Blob([wav(left,right,rate)],{type:'audio/wav'})
+  const bank=await loadBank()
+  const render=stream=>renderPiano(song,held,options,bank,progress,signal,stream)
+  return flac?withFlac(signal,render):render()
 }

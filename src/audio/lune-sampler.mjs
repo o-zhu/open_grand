@@ -50,6 +50,18 @@ function dispatch(state,events,origin,attack,release,held={}){
   }
 }
 
+// Resolve releases and pedal history once, before scheduling the first
+// source. Also shared across blocks of a long offline render.
+export function scoreNotes(song,held){
+  const notes=[]
+  dispatch(keyboard(held),song.events,0,(m,v,time)=>{
+    const note={m,v,time}
+    notes.push(note)
+    return note
+  },(note,end,decay)=>Object.assign(note,{end,decay}),held)
+  return notes
+}
+
 export class LuneSampler {
   constructor(context,destination,bank){
     this.context=context
@@ -124,33 +136,28 @@ export class LuneSampler {
     note.end=Math.min(note.end,at+8*decay)
     note.source.stop(note.end)
   }
-  go(song,t,when,held={}){
+  go(song,t,when,held={},notes=scoreNotes(song,held)){
     this.stop()
     this.connect()
     this.keys=keyboard(held)
-    const score=keyboard(held)
-    // Replay the control history before the seek. Only allocate sources for
-    // voices whose recorded sound or damper release reaches the new cursor.
-    const notes=[]
-    function attack(m,v,time){
-      const note={m,v,time}
-      notes.push(note)
-      return note
-    }
-    dispatch(score,song.events,when-t,attack,(note,end,decay)=>Object.assign(note,{end,decay}),held)
-    // Don't keep thousands of silent AudioNodes connected throughout the sonata.
-    // Times remain absolute on the audio clock, including after a seek.
-    let next=0
+    // Choose the audio epoch *after* building the convolver and the note
+    // list. On a slow machine these can take longer than the first pickup.
+    if(typeof when==='function')when=when()
+    const origin=when-t
     const offline=typeof this.context.startRendering==='function'
+    let next=0
     const queue=()=>{
       const now=this.context.currentTime
-      while(next<notes.length&&(offline||notes[next].time<now+18)){
-        const {m,v,time,end,decay}=notes[next++]
-        this.play(m,v,time,Math.max(when,now),end,decay)
+      const limit=offline?this.context.length/this.context.sampleRate:now+18
+      while(next<notes.length&&notes[next].time+origin<limit){
+        const {m,v,time,end=Infinity,decay}=notes[next++]
+        if(time+origin+this.bank.longest<=now)continue
+        this.play(m,v,time+origin,Math.max(when,now),end+origin,decay)
       }
-      if(next<notes.length)this.timer=setTimeout(queue,4000)
+      if(!offline&&next<notes.length)this.timer=setTimeout(queue,4000)
     }
     queue()
+    return when
   }
   live(events){
     this.connect()

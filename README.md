@@ -30,7 +30,9 @@ Click the title to choose Debussy, Bach, Chopin, Mendelssohn or *Vesper Bells*, 
 
 ## Two ways to listen
 
-**Lune II** is the default concert sound. The five featured performances use prepared stereo renders made with revoiced [bitKlavier Grand](https://bitklavier.com/the-bitklavier-grand/) samples from Princeton. Imported music and live keys use a velocity-layered sample bank. The soundboard simulation follows the same performance in parallel.
+**Lune II · Live** is the default. The browser loads one reusable instrument made with revoiced [bitKlavier Grand](https://bitklavier.com/the-bitklavier-grand/) samples from Princeton. It plays the featured music, your MIDI and live keys note by note. Once the instrument and score are ready, playback can continue without a connection. The soundboard simulation follows the same performance in parallel.
+
+For the previous prepared sound, choose **Sound → Lune II · Studio**. It streams the five featured performances at matching settings. Other settings and imported music use the live bank.
 
 **[Physical model](https://open-grand.zhuou557737.chatgpt.site/?engine=physical&vibrations=1)** computes the hammer strike, strings, sympathetic vibration, bridge loading and soundboard motion in WebAssembly. The live map reads 176 coordinates from the solver that produces the audio. In **Sound**, switch engines during a passage to compare them. Choose **Dry piano** to hear the instrument without the room.
 

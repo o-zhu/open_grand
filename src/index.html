@@ -171,7 +171,7 @@
 <section class="popup" id="settings" aria-label="Sound and performance" hidden>
   <div class="row"><h2>Sound</h2><button data-close aria-label="Close sound settings"><i data-icon="close"></i></button></div>
   <div class="smallVolume"><label for="mobileVolume">Volume <output id="mobileVolumeValue"></output></label><input id="mobileVolume" type="range" min="0" max="100" value="76"></div>
-  <label for="engine">Sound engine <select id="engine"><option value="lune">Lune II</option><option value="physical">Physical model</option></select></label>
+  <label for="engine">Sound engine <select id="engine"><option value="lune">Lune II · Live</option><option value="studio">Lune II · Studio</option><option value="physical">Physical model</option></select></label>
   <label for="voice">Hammer voicing <output id="voiceValue" for="voice"></output></label>
   <input id="voice" type="range" min="-100" max="100" step="5" value="0">
   <label for="venue">Room <select id="venue"><option value="2">Concert hall</option><option value="1">Scoring hall</option><option value="0">Recital stage</option><option value="dry">Dry piano</option></select></label>
@@ -195,7 +195,7 @@
   <div class="row"><h2>Open Grand</h2><button data-close aria-label="Close information" autofocus><i data-icon="close"></i></button></div>
   <div class="prose">
   <p>Open Grand is an 88-key piano you can take apart while it plays. Follow one note from the key to the strings, then see how it moves the spruce soundboard.</p>
-  <p>In Sound, choose <strong>Lune II</strong> for the concert tone or <strong>Physical model</strong> to hear the browser calculate the strike and vibration from the mechanics. Try both with the same MIDI file.</p>
+  <p><strong>Lune II · Live</strong> loads one piano and plays each note on your device. In Sound, choose <strong>Lune II · Studio</strong> to stream the featured concert performances at their original settings, or <strong>Physical model</strong> to synthesize the sound from the mechanics.</p>
   <h3>Play and explore</h3>
   <p>Drag to look around. Pinch or scroll to zoom, and drag with two fingers or the right mouse button to pan. Choose a camera view at the lower left. Choose Keyboard to hold the keys or slide between them. You can also play the chromatic scale with <kbd>A W S E D F T G Y H U J K</kbd>. Change octaves with <kbd>Z</kbd> and <kbd>X</kbd>. Hold <kbd>Shift</kbd> for sustain.</p>
   <p>Press <kbd>Space</kbd> to play or pause. Click the title to choose music. Playback continues in order and stops after the last piece. Turn on Loop to repeat the current piece. Import MIDI also accepts MusicXML and MXL. Export FLAC saves one complete performance in 24-bit stereo. Click the notation to seek. Open Sound to connect a MIDI keyboard or save the current score as a stereo WAV. Export follows the piano, pedals and hall. The volume control affects listening only. For the full Lune II Sonata, reset the sound before export. The physical model can also render the complete Sonata.</p>
@@ -219,6 +219,7 @@
   <p class="muted"><a href="https://github.com/o-zhu/open_grand" target="_blank" rel="noopener noreferrer">Source on GitHub</a> · MIT code · Independent project</p>
   </div>
 </dialog>
+<div id="preparing" role="status" hidden>Loading the piano…</div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <div id="drop" hidden>Open a MusicXML or MIDI score</div>
 <script type="module" src="./app.js"></script>

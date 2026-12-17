@@ -15,7 +15,7 @@ try{
   const url='http://127.0.0.1:'+site.address().port+'/'
   let ready,loading=false
   const gate=new Promise(resolve=>{ready=resolve})
-  await p.route('**/keys-*.mp3',async r=>{loading=true;await gate;await r.continue()})
+  await p.route('**/keys-*.mp3**',async r=>{loading=true;await gate;await r.continue()})
   await p.addInitScript(()=>{
     const inputs=new Map(['a','b'].map(id=>[id,{id}]))
     const access={inputs}

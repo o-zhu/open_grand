@@ -11,13 +11,14 @@ Watch **Live soundboard** as the chord fades. **Slow replay** shows the
 signed motion behind the live display. Try switching engines during playback
 to hear the same passage with the same timing and controls. A switch keeps
 the score position. A paused score stays paused. Held live notes end at
-the switch. **Reset sound** restores Lune II.
+the switch. **Reset sound** restores Lune II · Live. Select Lune II · Studio
+or use `?engine=studio` to enable the previous [prepared performances](music.md#what-you-hear).
 
 ## Where the sound comes from
 
-| Source | Lune II (default) | Physical model |
+| Source | Lune II · Live (default) | Physical model |
 | --- | --- | --- |
-| Featured performances at matching settings | Pre-rendered stereo masters | Synthesis from score events |
+| Featured performances | Velocity-layered piano samples | Synthesis from score events |
 | Other scores, imported MIDI and live keys | Velocity-layered piano samples | Synthesis from hammer strikes |
 | Live soundboard | A parallel simulation follows the performance | The simulation producing the sound |
 | Action noise | Optional modeled mechanical layer | One of five modeled contributions |
@@ -55,6 +56,16 @@ reflections. See [credits and license terms](../NOTICE.txt) for the
 calibration and acoustic data.
 
 ## Timing and export
+
+Live playback waits for the sample bank and room response before setting
+its start time. The keys use the output clock, allowing for device latency
+and the next display refresh. A missed frame samples the current pose.
+A note at time zero includes its key travel before the hammer lands.
+
+Lune II exports use the same local sampler as playback. A long export
+renders in sections with enough overlap for a full note and room decay.
+A first pass measures the peak for the whole performance so every section
+uses the same gain.
 
 The browser normally runs an [AudioWorklet](../src/audio/worklet.mjs).
 The compatibility path uses the same event scheduler and solver. On
