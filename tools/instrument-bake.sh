@@ -9,3 +9,4 @@ tbb="${TBB_PREFIX:?Set TBB_PREFIX to your oneTBB installation root}"
     tools/instrument-light.cpp -lembree4 -o private/instrument/light
 node tools/instrument-shade.mjs
 node tools/instrument-pack.mjs
+node tools/motion.mjs

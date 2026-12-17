@@ -24,7 +24,7 @@ for(const name of ['keys','board','lid','mirror','case','rest','pedals','ground'
   const o=new T.Object3D()
   o.name=name;scene.add(o);objects[name]=o
 }
-const uniforms={}
+const uniforms={levers:{value:new T.Vector3()},trayLift:{value:0},shiftTravel:{value:0}}
 for(const name of ['clip','leafUV','rimUV','boardUV','floorUV','floorLight','mirrorOffset','viewport','upper','reflection','keyboard'])
   uniforms[name]={value:/Offset|viewport/.test(name)?new T.Vector2():new T.Vector4()}
 const u=name=>uniforms[name].value
@@ -69,7 +69,7 @@ const render={
     }
   }
 }
-const stop=optics(render,scene,objects,uniforms),sample=sampling(render)
+const mirrors=optics(render,scene,objects,uniforms),sample=sampling(render)
 const draw=n=>sample.draw(scene,eye,n,u('mirrorOffset'))
 const seen=new Set()
 for(const name of ['grand','keys','lacquer']){
@@ -111,5 +111,14 @@ for(let i=0;i<=100;i++){
   sides.add(u('boardFace').z)
 }
 assert.deepEqual([...sides],[1,-1])
-sample.dispose();stop()
+eye.position.fromArray(presets.grand.position);eye.lookAt(...presets.grand.target)
+eye.fov=presets.grand.fov;eye.updateProjectionMatrix();eye.updateMatrixWorld()
+const capture=()=>{receivers=[];draw(2);return receivers}
+assert.deepEqual(capture(),['leaf','board','rim','floor'])
+assert.deepEqual(capture(),['leaf','board'])
+u('levers').z=.4
+assert.deepEqual(capture(),['leaf','board','floor'])
+mirrors.invalidate()
+assert.deepEqual(capture(),['leaf','board','rim','floor'])
+sample.dispose();mirrors.dispose()
 console.log('Four reflection planes, frustum clipping, spatial accumulation, dissolve and state restoration passed')

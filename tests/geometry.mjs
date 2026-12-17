@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
+import {navigationMeshes} from '../src/instrument/model.mjs'
 import {headBank} from '../src/instrument/rank.mjs'
 import {createInstrument} from '../src/instrument/scene.mjs'
 import {course} from '../src/instrument/piano/scale.mjs'
@@ -35,6 +36,31 @@ async function scene(){
   }finally{globalThis.fetch=saved}
 }
 const app=await scene(),find=name=>app.scene.getObjectByName(name)
+// Wide navigation changes only the triangle index. The precise meshes
+// must be back in place for hit tests and every subsequent still frame.
+{
+  const saved=globalThis.fetch
+  try{
+    globalThis.fetch=async path=>new Response(read('assets/'+path))
+    const motion=await navigationMeshes(app.scene)
+    const originals=app.scene.children.map(o=>o.geometry)
+    motion.use(true)
+    let changed=0
+    app.scene.children.forEach(({geometry:g,name},i)=>{
+      const full=originals[i]
+      if(full===g)return
+      changed++
+      assert(!['case','keys','cast','lid','board','pedals'].includes(name))
+      assert.equal(g.attributes.position,full.attributes.position)
+      assert(g.index.count<full.index.count&&g.index.count%3===0)
+      assert(g.index.array.every(v=>v<g.attributes.position.count))
+    })
+    assert(changed>0)
+    motion.use(false)
+    app.scene.children.forEach((o,i)=>assert.equal(o.geometry,originals[i]))
+    motion.dispose()
+  }finally{globalThis.fetch=saved}
+}
 const authored=new T.Group()
 tensionField(authored)
 duplex(authored)

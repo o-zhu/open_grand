@@ -74,7 +74,7 @@ function alignToBoard({camera,corners,n},rect){
   camera.projectionMatrix.makePerspective(left,left+w*k/rect.z,bottom+h*k/rect.w,bottom,near,d+3)
 }
 
-export function optics(renderer,scene,objects,uniforms){
+export function optics(renderer,scene,objects,uniforms,solids=[],clipped){
   const c=Math.cos(pitch),s=Math.sin(pitch),y=pinY+lift*c,z=pinZ-lift*s
   const leaf=plane([0,-c,s],[0,y,z],1440,720,
     (u,v)=>[.629+2.12*u,y+1.574*s*v,z+1.574*c*v],renderer)
@@ -126,6 +126,12 @@ export function optics(renderer,scene,objects,uniforms){
     boardFace.z<0&&(name==='rest'||name==='lid')
   const topView=name=>lidParts.includes(name)||name==='rest'||name==='case'
   const feet=name=>name==='case'||name==='pedals'
+  // The rim sees only casework, lid and desk. The floor also sees the
+  // pedal assembly. Reuse these two targets only at an identical camera
+  // pose. The lid and fallboard always follow the playing strings and keys.
+  const pedals=new T.Vector3()
+  function invalidate(){rim.view=stage.view=null}
+  renderer.domElement?.addEventListener?.('webglcontextrestored',invalidate)
   let busy=false
   scene.onBeforeRender=(r,_,main)=>{
     if(busy||!main.isPerspectiveCamera||uniforms.mirrorOffset.value.lengthSq()>0)return
@@ -136,9 +142,17 @@ export function optics(renderer,scene,objects,uniforms){
     else r.getDrawingBufferSize(size)
     pv.multiplyMatrices(main.projectionMatrix,main.matrixWorldInverse)
     busy=true
+    const previous=solids[0]?.material
+    for(const o of solids)o.material=clipped
     function draw(plane,which,rect,enabled){
       const {camera,n,d,M,target,corners}=plane
       if(n.dot(main.position)+d<.0001||!objects[which].visible||!receiverCrop(corners,pv,rect,plane===board))return null
+      const cache=plane===rim||plane===stage
+      if(cache&&plane.view?.equals(pv)){
+        if(plane===rim||pedals.equals(uniforms.levers.value)&&stage.lift===uniforms.trayLift.value&&
+          stage.travel===uniforms.shiftTravel.value)return target.texture
+      }
+      if(cache)plane.view=null
       const hidden=[]
       for(const o of scene.children)if(o.visible&&!enabled(o.name)){
         o.visible=false;hidden.push(o)
@@ -158,6 +172,12 @@ export function optics(renderer,scene,objects,uniforms){
         viewport.value.set(target.width,target.height)
         r.setRenderTarget(target)
         r.render(scene,camera)
+        if(cache)plane.view=pv.clone()
+        if(plane===stage){
+          pedals.copy(uniforms.levers.value)
+          stage.lift=uniforms.trayLift.value
+          stage.travel=uniforms.shiftTravel.value
+        }
         return target.texture
       }finally{for(const o of hidden)o.visible=true}
     }
@@ -172,11 +192,14 @@ export function optics(renderer,scene,objects,uniforms){
       clip.value.set(0,0,0,1)
       viewport.value.copy(size)
       r.setRenderTarget(restore)
+      for(const o of solids)o.material=previous
       busy=false
     }
   }
-  return ()=>{
+  function dispose(){
+    renderer.domElement?.removeEventListener?.('webglcontextrestored',invalidate)
     for(const p of [leaf,board,rim,stage])p.target.dispose()
     scene.onBeforeRender=()=>{}
   }
+  return {dispose,invalidate}
 }

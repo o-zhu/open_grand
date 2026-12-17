@@ -269,9 +269,10 @@ function stateButton(){
   document.body.dataset.playing=String(playing)
 }
 function elapsed(){
-  $('seek').max=song.duration
-  text('elapsed',clock(at));text('duration',clock(song.duration));setRange('seek',at)
-  $('seek').setAttribute('aria-valuetext',clock(at)+' of '+clock(song.duration))
+  const seek=$('seek'),now=clock(at),end=clock(song.duration),label=now+' of '+end
+  if(+seek.max!==song.duration)seek.max=song.duration
+  text('elapsed',now);text('duration',end);setRange('seek',at)
+  if(seek.getAttribute('aria-valuetext')!==label)seek.setAttribute('aria-valuetext',label)
 }
 let loop=false,loadingPiece=false
 $('loop').onclick=()=>{
@@ -864,7 +865,7 @@ function scorePedal(cc){
 }
 const currentPedal=()=>scorePedal(64)?.down||false
 const moveTray=pedalMotion()
-let lastDraw=-1,lastFrame=0,frameMs=1000/60
+let lastFrame=0,frameMs=1000/60
 function updatePlayback(){
   if(!playing)return
   at=clamp(audio.position(),0,song.duration)
@@ -886,7 +887,8 @@ function draw(t){
   // Predict one display refresh, never accumulate animation time. A
   // dropped frame simply takes the pose at the new audio timestamp.
   const interval=t-lastFrame
-  if(interval>4&&interval<36)frameMs+=.15*(interval-frameMs)
+  if(interval>1&&interval<36)frameMs+=.15*(interval-frameMs)
+  aux.fastDisplay=frameMs<14
   lastFrame=t
   updatePlayback()
   const time=audio.now()
@@ -902,8 +904,8 @@ function draw(t){
     stage?.update(parts,pedal,time,lastSelected,false,aux)
     return
   }
-  if(!needsFrame&&t-lastDraw<(playing?15:20)&&tab!=='action'&&!stage?.navigating)return
-  lastDraw=t
+  // Sample at the browser's refresh cadence, including live MIDI and
+  // fixed-camera playback. Never step through missed frames to catch up.
   parts.clear()
   let selected
   if(song&&!slowTest&&(playing||at>0&&at<song.duration&&!live.size)){

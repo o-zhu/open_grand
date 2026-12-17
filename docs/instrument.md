@@ -29,6 +29,20 @@ draws these spans from their endpoints. The [action](../src/instrument/rank.mjs)
 reuses moving parts across the keyboard and positions each mechanism
 individually. See [From key press to impact](action.md) for timing.
 
+## Frame timing and navigation
+
+The 3D view follows the browser’s animation callbacks. On fast displays,
+the [stage](../src/stage.mjs) checks GPU completion before submitting a
+third frame. If both earlier frames are still in flight, it skips the
+obsolete pose. Each new pose samples the audio clock independently.
+The display cadence never sets the audio sample rate.
+
+During wide orbits, pans and zooms in Grand, Underside and Exploded views,
+the renderer can draw fewer triangles inside the instrument. It keeps
+the same vertex data, reflection sizes, pixel grid and antialiasing.
+Close-ups, picking and settled frames use the original meshes. If the
+optional triangle lists are unavailable, the full geometry remains playable.
+
 ## Edit and rebuild
 
 Use Node.js 22.22 or later. From the repository root, check the supplied
@@ -57,12 +71,13 @@ npm run dev
 
 The [packer](../tools/instrument-pack.mjs) groups parts by motion and
 rounds positions to a 10 µm grid. The [lighting pass](../tools/instrument-light.cpp)
-traces 320 directions per general visibility sample. Keep the three
+traces 320 directions per general visibility sample. Keep the four
 outputs in [assets/instrument](../assets/instrument/) together.
 
 - `grand.bin` carries meshes, motion tags and vertex lighting.
 - `light.bin` carries projected shadows, wire lighting and a light volume for the music desk.
 - `rank.bin` carries lighting for the moving action, key sticks, rails and frame.
+- `motion.bin` contains the optional navigation indices. Regenerate them with [`node tools/motion.mjs`](../tools/motion.mjs) after packing.
 
 The clearance check sweeps 12 poses at four lateral shifts. For a quick
 check of the finish, run `node tests/iron-finish.mjs`.

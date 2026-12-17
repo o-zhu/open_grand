@@ -17,7 +17,7 @@ const data=(mime,file)=>'data:'+mime+';base64,'+b64(file)
 const music=repertoire.map(p=>'score/'+p.file)
 assert.equal(music.length,6)
 assert(music.every(f=>/^score\/[\w-]+\.(mxl|musicxml|mid)$/.test(f)))
-const art=['grand.bin','light.bin','rank.bin'].map(f=>'instrument/'+f)
+const art=['grand.bin','light.bin','rank.bin','motion.bin'].map(f=>'instrument/'+f)
 
 const assets=names=>Object.fromEntries(names.map(n=>['./'+n,b64(n)]))
 // Only change the app's own resource operations in its entry module. Other

@@ -283,7 +283,9 @@ export const solidFragment=studio+`
   }
   float quarterSawn(vec2 p){return growth(p,0.);}
   void main() {
-    if(dot(clip,vec4(P,1.))<.00003)discard;
+    #ifdef CLIP_SOLIDS
+      if(dot(clip,vec4(P,1.))<.00003)discard;
+    #endif
     vec3 n=normalize(normalSample),v=normalize(eye);
     // Sample the normal inside covered triangles, including rolled
     // highlights thinner than a pixel. Estimate the cone from the
@@ -292,7 +294,9 @@ export const solidFragment=studio+`
     if(dot(n,v)<0.)n=-n;
     bool action=state.y>=128.;
     int f=int(state.y+.5)-(action?128:0);
-    if(section==2.&&P.y<.802&&P.x>.573&&f==36&&P.z<.445)discard;
+    #ifdef CLIP_SOLIDS
+      if(section==2.&&P.y<.802&&P.x>.573&&f==36&&P.z<.445)discard;
+    #endif
     float rough=paint.a,metal=state.x,ao=state.z;
     vec3 albedo=paint.rgb;
     bool black=f==5||f==61||f==62||f==67||f==74;

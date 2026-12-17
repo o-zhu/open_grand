@@ -1,16 +1,16 @@
 import * as T from 'three';
 import {MeshoptDecoder as codec} from 'meshoptimizer/decoder';
 
-async function read(path,compressed=true) {
-  const response=await fetch('./instrument/'+path);
+async function read(path,load) {
+  const response=await (load?load('./instrument/'+path):fetch('./instrument/'+path));
   if(!response.ok)throw Error('Instrument data unavailable ('+response.status+')');
-  const data=compressed?new Response(response.body.pipeThrough(new DecompressionStream('gzip'))):response;
+  const data=new Response(response.body.pipeThrough(new DecompressionStream('gzip')));
   return new Uint8Array(await data.arrayBuffer());
 }
 
-export async function unpack(progress){
-  const [data,light,shade]=await Promise.all([read('grand.bin'),read('light.bin'),
-    read('rank.bin'),codec.ready]);
+export async function unpack(progress,load){
+  const [data,light,shade]=await Promise.all([read('grand.bin',load),read('light.bin',load),
+    read('rank.bin',load),codec.ready]);
   progress(.5);
   const size=new DataView(data.buffer).getUint32(0,true);
   const {materials,parts,keys,plugs,wireSize:[samples,wires],deskSize}=JSON.parse(new TextDecoder().decode(data.subarray(4,4+size)));
@@ -63,4 +63,31 @@ export async function unpack(progress){
     geometries[name]=geo;
   }
   return {geometries,ambient,timber,keys,shade,wireLight,deskLight,plugs:new Float32Array(plugs)};
+}
+
+// Reuse the exact vertices and lighting. Only the list of distant interior
+// triangles changes. Picking and still frames always use the full geometry.
+export async function navigationMeshes(scene){
+  const data=await read('motion.bin')
+  const n=new DataView(data.buffer).getUint32(0,true)
+  const list=JSON.parse(new TextDecoder().decode(data.subarray(4,4+n)))
+  const meshes=[]
+  let pos=4+n
+  for(const [name,vertices,original,count,length] of list){
+    const object=scene.getObjectByName(name),full=object?.geometry
+    if(!full||full.attributes.position.count!==vertices||full.index.count!==original)
+      throw Error('Outdated navigation mesh: '+name)
+    const index=new Uint32Array(count)
+    codec.decodeIndexBuffer(new Uint8Array(index.buffer),count,4,data.subarray(pos,pos+length))
+    pos+=length
+    const light=new T.BufferGeometry()
+    for(const [key,attr] of Object.entries(full.attributes))light.setAttribute(key,attr)
+    light.setIndex(new T.BufferAttribute(index,1))
+    light.boundingSphere=full.boundingSphere
+    meshes.push({object,full,light})
+  }
+  return {
+    use(moving){for(const m of meshes)m.object.geometry=moving?m.light:m.full},
+    dispose(){for(const m of meshes)m.light.dispose()}
+  }
 }
