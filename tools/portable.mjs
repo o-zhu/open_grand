@@ -70,7 +70,8 @@ const classic=script=>'(()=>{"use strict";\n'+script+'\n})()'
 const app=await entry('app',['physical.wasm',...art,...music],
   {'worklet.js':data('text/javascript','worklet.js'),
     'field.js':classic(text('field.js')),
-    'export.js':classic(text('export.js'))},[3,3])
+    'flac.js':classic(text('flac.js')),
+    'export.js':classic(text('export.js'))},[3,5])
 const audition=await entry('audition',['physical.wasm'],{},[1,0])
 const methods=await entry('methods',[],{'audition.js':classic(audition)},[0,1])
 

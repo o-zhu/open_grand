@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "fflate": "0.8.4",
+    "libflacjs": "5.6.0",
     "midi-file": "1.2.4",
     "opensheetmusicdisplay": "3.0.0"
   },

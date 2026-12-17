@@ -15,7 +15,7 @@ const groups={
   core:['action','physical-player','action-contact','crown',...geometry,
     'board','live-grid','live-plate','force','force-pedal','playback','listening','backcheck','seek'],
   physics:['acoustics','ledger --fem','winding.py','upper.py','polarization','exchange','half-pedal','felt-load','hall','damper4','click4','forte','hall4','concert-room','stereo'],
-  browser:['score','action-browser','instrument','fallboard-browser','trapwork --gpu','force-browser','chords','onsets','identity','site','methods-browser','live',
+  browser:['score','keyboard','playlist','flac','playlist --webkit','flac --webkit','action-browser','instrument','fallboard-browser','trapwork --gpu','force-browser','chords','onsets','identity','site','methods-browser','live',
     'explore --full','explore --compat','site --webkit','methods-browser --webkit','live --webkit','explore --webkit'],
   portable:['site','methods-browser','live','explore'].flatMap(name=>[name+' --portable',name+' --portable --webkit']),
   velocity:['warm','scoring','stage','dry','muted'].flatMap(room=>[0,1,2].map(stop=>'response '+room+' '+stop)),

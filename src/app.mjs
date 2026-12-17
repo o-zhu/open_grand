@@ -1,5 +1,6 @@
 import './force.css'
 import './board/live.css'
+import {midiInput} from './audio/midi-input.mjs'
 import {pitch as nameOf} from './pitch.mjs'
 import {icon} from './icons.mjs'
 import {impactInspector} from './impact.mjs'
@@ -27,7 +28,7 @@ let slowTest=null,needsFrame=true,showLabels=true,lastAnimated=false
 let forceCache,strikeNotice,probeReady=false
 const forceMode=()=>tab==='action'&&$('driveMode').value==='force'
 const pedals={64:false,66:false,67:false}
-const damperInputs=new Map()
+let midiDamper=0
 const captured=new Set()
 const aux={soft:false,sostenuto:false,captured}
 let returnPose='side',preservePose=false
@@ -271,12 +272,20 @@ function elapsed(){
   text('elapsed',clock(at));text('duration',clock(song.duration));setRange('seek',at)
   $('seek').setAttribute('aria-valuetext',clock(at)+' of '+clock(song.duration))
 }
+let loop=false,loadingPiece=false
+$('loop').onclick=()=>{
+  loop=!loop
+  pressed($('loop'),loop)
+  $('loop').title=loop?'Stop looping this piece':'Loop current piece'
+  say(loop?'Looping this piece':'Loop off · Playing in order',2100)
+}
 function stop(tail=false){
+  if(loadingPiece&&song){loadVersion++;loadingPiece=false}
   clearStrikeNotice()
   run++;pointers.clear()
   if(playing)at=clamp(audio.position(),0,song.duration)
   playing=false;audio.stop(tail);stateButton();inspector.clear();captured.clear()
-  live.clear();held.clear();slowTest=null;needsFrame=true
+  live.clear();held.clear();midiAccess?.clearKeys();slowTest=null;needsFrame=true
 }
 async function play(){
   if(!song)return
@@ -286,15 +295,16 @@ async function play(){
     await audio.unlock()
     if(run!==r)return
     if(at>=song.duration-.015)at=0
-    inspector.clear();slowTest=null;live.clear();held.clear();captured.clear()
+    inspector.clear();slowTest=null;live.clear();held.clear();midiAccess?.clearKeys();captured.clear()
     playing=true;audio.go(song,at,manualStops());syncPedals();stateButton()
   }catch(err){fail(err)}
 }
 function seek(t){
   if(!song)return
   fieldView?.reset()
+  if(playing&&loadingPiece){loadVersion++;loadingPiece=false}
   if(slowTest){stop()}
-  if(playing){live.clear();held.clear();captured.clear()}
+  if(playing){live.clear();held.clear();midiAccess?.clearKeys();captured.clear()}
   at=clamp(t,0,song.duration)
   if(playing){audio.go(song,at,manualStops());syncPedals()}
   elapsed();sheet?.update(at*song.tempo);needsFrame=true
@@ -307,15 +317,18 @@ function retime(){
 }
 async function choose(i,resume=false,file=null,from=0){
   const ticket=++loadVersion
+  loadingPiece=true
   try{
     const unlocked=resume?audio.unlock():null
     const loaded=await loadScore(file||library[i].score||library[i].id)
     await audio.primed
     if(unlocked)await unlocked
     if(ticket!==loadVersion)return
+    loadingPiece=false
     stop()
     if(file){i=repertoire.length;library[i]={title:loaded.title,composer:loaded.composer,score:file}}
     index=i;score=loaded;at=0
+    if(popup==='pieces')buildLibrary()
     text('title',score.title);text('composer',score.composer);attachCredit($('library'),score.id)
     retime()
     if(from>0&&from<song.duration)seek(from)
@@ -323,7 +336,12 @@ async function choose(i,resume=false,file=null,from=0){
     if(file&&tab!=='score')show('score')
     else if(tab==='score')engrave()
     if(resume)play()
-  }catch(e){if(ticket===loadVersion)fail(e)}
+  }catch(e){
+    if(ticket!==loadVersion)return
+    loadingPiece=false
+    if(playing&&at>=song.duration)stop(true)
+    fail(e)
+  }
 }
 async function engrave(){
   if(!score)return
@@ -400,6 +418,10 @@ function pressLive(m,v,duration,atImpact=false){
   if(v>0)list.push([wait,HIT,m,n.speed])
   if(duration!==undefined){
     n.end=n.start+n.delay+duration;list.push([wait+duration,UP,m,0])
+  }
+  if(atImpact||midiAccess){
+    const clear=!shift&&pedals[64]<.5&&!pedals[66]&&![...live.values()].some(note=>!Number.isFinite(note.end))
+    audio.midiStrike(clear)
   }
   slowTest=null;live.set(m,n);audio.live(list);needsFrame=true
 }
@@ -708,7 +730,7 @@ function sustainDepth(){
   if(lock<100)sustainFloor=lock
   setRange('benchDepth',lock)
   pressed($('applyPedal'),lock===100)
-  const amount=Math.max(lock/100,+midiSustain(Math.max(0,...damperInputs.values()),$('continuous').checked))
+  const amount=Math.max(lock/100,+midiSustain(midiDamper,$('continuous').checked))
   text('depthValue',amount>lock/100?'MIDI '+Math.round(amount*100)+'%':lock+'%')
   manualPedal(64,amount)
 }
@@ -745,7 +767,7 @@ for(const [code,id] of Object.entries(pedalButtons)){
   }
 }
 function resetPedals(resetDepth=true){
-  damperInputs.clear()
+  midiDamper=0;midiAccess?.clearPedals()
   if(resetDepth)setRange('sustainDepth',0)
   sustainDepth()
   for(const code of [66,67])manualPedal(code,false)
@@ -768,55 +790,65 @@ $('defaults').onclick=()=>{
   settings();retime()
 }
 $('midi').onclick=async()=>{
+  const button=$('midi')
+  button.disabled=true
   try{
     await audio.unlock()
     if(!navigator.requestMIDIAccess)throw Error('For a MIDI keyboard, open the site in a browser with Web MIDI support.')
     if(midiAccess){
-      for(const port of midiAccess.inputs.values())port.onmidimessage=null
-      midiAccess.onstatechange=null;midiAccess=null
-      for(const m of live.keys())releaseLive(m)
-      resetPedals(false)
-      $('midi').lastChild.nodeValue='MIDI input';say('MIDI input disconnected');return
+      midiAccess.disconnect();midiAccess=null
+      button.lastChild.nodeValue='MIDI input';say('MIDI input disconnected');return
     }
-    midiAccess=await navigator.requestMIDIAccess({sysex:false})
-    const ports=new Set()
-    const connect=()=>{
-      for(const p of ports)if(!midiAccess.inputs.has(p)){
-        for(const m of live.keys())releaseLive(m)
-        resetPedals(false)
+    const access=await navigator.requestMIDIAccess({sysex:false})
+    midiAccess=midiInput(access,{
+      press:(key,v)=>pressLive(key,v,undefined,true),
+      release:releaseLive,
+      pedal(key,v){
+        if(key===64){midiDamper=v;sustainDepth()}
+        else manualPedal(key,v>=64)
+      },
+      connected(n){
+        say(n?n+' MIDI input'+(n===1?'':'s')+' connected':'Listening for a MIDI keyboard')
+        if(n)audio.prepareKeyboard()
       }
-      ports.clear()
-      for(const p of midiAccess.inputs.keys())ports.add(p)
-      for(const port of midiAccess.inputs.values())port.onmidimessage=e=>{
-        const [status,k,v]=e.data,cmd=status>>4
-        if(cmd===9&&v>0)pressLive(k,v,undefined,true)
-        else if(cmd===8||cmd===9)releaseLive(k)
-        else if(cmd===11&&(k===64||k===121)){
-          const owner=port.id+'/'+(status&15)
-          if(k===64&&v)damperInputs.set(owner,v)
-          else damperInputs.delete(owner)
-          sustainDepth()
-          if(k===121){manualPedal(66,false);manualPedal(67,false)}
-        }else if(cmd===11&&k in pedalButtons)manualPedal(k,v>=64)
-        else if(cmd===11&&(k===123||k===120))$('panic').click()
-      }
-      const n=midiAccess.inputs.size
-      say(n?n+' MIDI input'+(n===1?'':'s')+' connected':'Listening for a MIDI keyboard')
-    }
-    midiAccess.onstatechange=connect;connect();$('midi').lastChild.nodeValue='Disconnect'
+    })
+    button.lastChild.nodeValue='Disconnect'
   }catch(e){fail(e)}
+  finally{button.disabled=false}
 }
-$('save').onclick=async()=>{
+for(const id of ['save','flac'])$(id).onclick=async()=>{
   if(bouncing){bouncing.abort();return}
   if(!score)return
   const title=score.title.replace(/[^\p{L}\p{N}. _-]+/gu,'').slice(0,96)
+  const flac=id==='flac',format=flac?'FLAC':'WAV'
+  const button=$(id),other=$(flac?'save':'flac')
+  const label=flac?button.querySelector('span'):button.lastChild
+  const hint=button.title
+  function update(message){
+    label.textContent=message
+    button.title=message
+    button.setAttribute('aria-label',message)
+  }
   bouncing=new AbortController()
+  const {signal}=bouncing
+  other.disabled=true
+  button.classList.add('busy')
+  if(flac)icon(button.firstElementChild,'close')
   try{
-    const blob=await audio.bounce(song,p=>$('save').lastChild.nodeValue='Cancel '+Math.round(p*100)+'%',bouncing.signal,pedals)
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=title+' - Open Grand.wav';a.click()
-    setTimeout(()=>URL.revokeObjectURL(a.href),30000);say('Stereo WAV ready')
+    const progress=p=>update('Cancel '+Math.round(p*100)+'%')
+    progress(0)
+    const blob=await audio.bounce(song,progress,signal,pedals,flac)
+    signal.throwIfAborted()
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob)
+    a.download=title+' - Open Grand.'+format.toLowerCase();a.click()
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);say('Stereo '+format+' ready')
   }catch(e){if(e.name!=='AbortError')fail(e)}
-  finally{bouncing=null;$('save').lastChild.nodeValue='Export WAV'}
+  finally{
+    bouncing=null;other.disabled=false
+    update('Export '+format);button.title=hint
+    button.classList.remove('busy')
+    if(flac)icon(button.firstElementChild,'export')
+  }
 }
 function scorePedal(cc){
   if(!playing)return
@@ -826,13 +858,25 @@ function scorePedal(cc){
 const currentPedal=()=>scorePedal(64)?.down||false
 const moveTray=pedalMotion()
 let lastDraw=-1
+function updatePlayback(){
+  if(!playing)return
+  at=clamp(audio.position(),0,song.duration)
+  if(at>=song.duration&&!loadingPiece){
+    if(loop){seek(0);return}
+    if(index+1<library.length)choose(index+1,true)
+    else{stop(true);at=song.duration}
+  }
+  elapsed();sheet?.update(at*song.tempo)
+}
+// Background tabs may suspend animation frames while audio keeps running.
+let background
+document.addEventListener('visibilitychange',()=>{
+  clearInterval(background)
+  if(document.hidden)background=setInterval(updatePlayback,250)
+})
 function draw(t){
   requestAnimationFrame(draw)
-  if(playing){
-    at=clamp(audio.position(),0,song.duration)
-    if(at>=song.duration){stop(true);at=song.duration}
-    elapsed();sheet?.update(at*song.tempo)
-  }
+  updatePlayback()
   const time=audio.now()
   const hold=scorePedal(66)
   aux.sostenuto=pedals[66]||!!hold?.down;aux.soft=pedals[67]||!!scorePedal(67)?.down

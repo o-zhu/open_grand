@@ -45,7 +45,7 @@ synthesis and export.
 
 ## Bring your own music
 
-Drag a file onto the piano or choose **Import score**. Files stay local.
+Drag a file onto the piano or choose **Import MIDI**. Files stay local.
 The [reader](../src/score/score.mjs) accepts MusicXML, compressed MXL and
 standard MIDI formats 0 and 1. The limits are 16 MiB and four hours.
 MXL archives may contain up to 512 entries and 16 MiB of expanded XML.

@@ -44,7 +44,7 @@ export function offline(data,progress=()=>{}){
 // Browser-managed Blob storage avoids allocating continuous float and PCM
 // arrays for an entire sonata. Convert one second at a time, with one gain
 // for the whole performance so soft passages keep their relative dynamics.
-export async function physicalWave(data,progress=()=>{}){
+export async function physicalWave(data,progress=()=>{},encoder){
   const n=frames(data.duration+2),blocks=[]
   // In WebKit a file-origin blob worker can create and return a Blob,
   // but reading it back fails with NotReadableError. Keep one-second
@@ -63,14 +63,15 @@ export async function physicalWave(data,progress=()=>{}){
     }else blocks.push(new Blob([left,right]))
     progress(.95*(first+left.length)/n)
   })
-  const gain=normalGain(peak),parts=[waveHeader(n,rate)]
+  const gain=normalGain(peak),stream=encoder?.(n),parts=stream?[]:[waveHeader(n,rate)]
   for(let i=0;i<blocks.length;i++){
     const pair=keepFloats?blocks[i]:new Float32Array(await blocks[i].arrayBuffer())
     blocks[i]=null
     const middle=pair.length/2
-    parts.push(new Blob([pcm16(pair.subarray(0,middle),pair.subarray(middle),gain)]))
+    if(stream)stream.write(pair.subarray(0,middle),pair.subarray(middle),gain)
+    else parts.push(new Blob([pcm16(pair.subarray(0,middle),pair.subarray(middle),gain)]))
     if(!(i%10))progress(.95+.05*i/blocks.length)
   }
   progress(1)
-  return new Blob(parts,{type:'audio/wav'})
+  return stream?stream.finish():new Blob(parts,{type:'audio/wav'})
 }

@@ -29,6 +29,13 @@ live gesture and a score can hold a key or a pedal. The
 Pedal controllers 64, 66 and 67 operate sustain, sostenuto and soft pedal.
 Turn on **Continuous MIDI pedal** to retain intermediate sustain depths.
 
+When you connect a MIDI keyboard, Lune II starts loading its samples.
+If you play before they are ready with the score stopped, the physical
+model sounds the first phrase immediately. Lune II takes over at a new
+attack after you release the keys, sustain and sostenuto. Each MIDI port and
+channel owns its held keys. Disconnecting one input or sending All Notes
+Off on one channel leaves keys held by another channel sounding.
+
 In the [C solver](../src/audio/core.c), a hammer meets the wires in their
 current state. The wires couple through the bridge. The load on the board
 depends on damper contact, and raised strings can exchange energy with
@@ -58,8 +65,11 @@ approximate. A live strike during preparation takes priority and uses the
 faster reconstruction from held keys and pedal history. That path also
 works when a seek worker is unavailable.
 
-**Export WAV** renders the entire selected score. It excludes live
-overdubs and ignores the listening volume. Physical export keeps manual
+**Export FLAC** and **Sound → Export WAV** render the selected piece once,
+regardless of loop or playlist settings. The FLAC worker encodes 24-bit
+stereo at 48 kHz from the render before WAV quantization. The bit depth
+describes the file. Source precision varies by performance. Both exclude live
+overdubs and ignore the listening volume. Physical export keeps manual
 sustain and soft pedal settings. Sostenuto follows the score because it
 captures keys that are already down. The [WAV worker](../src/audio/export.mjs)
 uses one continuous solver at 48 kHz, adds a two-second tail and fades the

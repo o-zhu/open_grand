@@ -115,7 +115,7 @@ body[data-view=score]{background:linear-gradient(#14110f,#3c2c21 50%,#161310)}
 #sheet{height:clamp(175px,40%,420px);background:#f3ebdb;position:relative}
 body[data-view=score] .toolbar,body[data-view=action] .toolbar{bottom:10px}
 body[data-view=score] .toolbar::before{content:"";position:absolute;left:calc(-1 * var(--pad));width:100vw;bottom:-10px;height:74px;background:linear-gradient(transparent,#090706bc)}
-footer{gap:clamp(20px,3.7vw,84px);font-size:clamp(.95rem,1.13vw,1.25rem);background:linear-gradient(transparent,#0b080523)}
+footer{gap:clamp(18px,2.55vw,68px);font-size:clamp(.95rem,1.13vw,1.25rem);background:linear-gradient(transparent,#0b080523)}
 #library{flex-direction:column;align-items:flex-start;gap:1px;width:16vw;min-width:170px;line-height:1.12;text-align:left}
 #library span{display:flex;align-items:center;width:100%;gap:1em}
 #title{font:italic clamp(1.43rem,1.95vw,2.3rem)/1.12 var(--serif);letter-spacing:.006em}
@@ -128,6 +128,19 @@ footer{gap:clamp(20px,3.7vw,84px);font-size:clamp(.95rem,1.13vw,1.25rem);backgro
 #play:hover{background:#f7deb2;scale:1.04}
 #play i svg{width:1.45em;height:1.45em}
 .timeline{flex:1;min-width:100px;gap:1.2em}
+#loop{height:36px;min-height:36px;min-width:36px;padding:0 10px;gap:7px;border-radius:18px;color:var(--soft);font-size:.92em}
+#loop:hover{color:var(--gold);background:#eccf9b0d}
+#loop[aria-pressed=true]{background:#eccf9b21;color:var(--gold);box-shadow:inset 0 0 0 1px #eccf9b66}
+#loop svg{stroke-width:1.65}
+@media(max-width:1150px){
+ #loop span{display:none}
+ #loop{padding:0}
+}
+@media(max-height:580px) and (orientation:landscape) and (max-width:495px){
+ footer time{display:none}
+ .timeline{min-width:66px}
+ #library{min-width:0;overflow:hidden}
+}
 time{font-variant-numeric:tabular-nums;font-size:.88em;color:var(--fg)}
 .volume{gap:1em;width:11.5vw}
 #mute svg{width:1.52em;height:1.52em}
@@ -136,7 +149,23 @@ input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--tra
 input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:var(--gold);margin-top:-5px;box-shadow:0 0 3px #0004}
 input[type=range]::-moz-range-track{height:2px;background:var(--track)}
 input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--gold);border:0}
-.import{position:relative;margin-left:-1.4vw;padding-left:2.3vw}
+.import{position:relative;margin-left:-.6vw;padding-left:1.8vw;gap:1.55vw;white-space:nowrap}
+.import button{gap:.48em}
+#flac.busy{color:var(--gold)}
+@media(max-width:1150px){
+ .import button span{display:none}
+ .import button{width:38px}
+ .import{gap:5px}
+}
+@media(max-width:760px){
+ .import{gap:2px}
+ #flac{width:32px}
+}
+@media(max-width:355px),(max-height:580px) and (max-width:440px){
+ footer #library{min-width:0;overflow:hidden}
+ footer .transport{gap:0}
+ footer .import{gap:0}
+}
 .import::before{content:"";width:1px;background:var(--rule);position:absolute;left:0;height:24px}
 .popup,dialog{position:fixed;z-index:5;color:var(--fg);background:#1d1916f7;backdrop-filter:blur(22px);border:1px solid #a68e716e;border-radius:10px;padding:12px;box-shadow:0 14px 45px #0007;max-height:calc(100dvh - 60px);overflow:auto;overscroll-behavior:contain}
 .popup{left:var(--pad);width:min(360px,calc(100vw - var(--pad)*2));bottom:calc(var(--foot) - 2px)}
@@ -240,7 +269,7 @@ kbd{font:inherit;color:var(--gold);white-space:nowrap}
  #toast{width:max-content;bottom:calc(var(--foot) + var(--controls) + 60px)}
  #sheet{height:46%}
 }
-@media(max-width:410px){:root{--pad:13px}.transport{gap:4px}#play{width:40px}#title{font-size:1.23rem}#composer{font-size:.8rem}.volume{display:none}footer{grid-template-columns:minmax(100px,1fr) auto auto}#mechanics{max-width:93vw}#actionTools{gap:0 7px}}
+@media(max-width:410px){:root{--pad:13px}.transport{gap:4px}#play{width:40px}#title{font-size:1.23rem}#composer{font-size:.8rem}.volume{display:none}footer{grid-template-columns:minmax(0,1fr) auto auto}#mechanics{max-width:93vw}#actionTools{gap:0 7px}}
 @media(max-width:325px){#sound span{display:none}}
 @media(max-height:580px) and (orientation:landscape){
  :root{--head:44px;--foot:61px;--pad:15px}

@@ -127,12 +127,13 @@ export async function prepareConcert(context,id,at){
 
 // Export without a 25-minute OfflineAudioContext. Carry the wet delay line
 // through each file boundary exactly as in the Web Audio graph.
-export async function exportConcert(id,value,progress,signal){
+export async function exportConcert(id,value,progress,signal,stream){
   const score=concerts[id]
   const context=new OfflineAudioContext(2,1,48000)
   const count=score?Math.ceil(score.frames/score.chunk):1
   const frames=score?.frames??(await read(context,id,0)).length
-  const parts=[waveHeader(frames,48000)]
+  const parts=stream?[]:[waveHeader(frames,48000)]
+  await stream?.start(frames)
   const amount=reflectionLevel(value.mix)
   const length=Math.round(reflectionDelay*48000)
   let tail=[new Float32Array(length),new Float32Array(length)]
@@ -147,9 +148,10 @@ export async function exportConcert(id,value,progress,signal){
       tail[c]=input.slice(-length)
       return output
     })
-    parts.push(pcm16(...channels))
+    if(stream)await stream.write(...channels)
+    else parts.push(pcm16(...channels))
     progress((i+1)/count)
   }
   signal.throwIfAborted()
-  return new Blob(parts,{type:'audio/wav'})
+  if(!stream)return new Blob(parts,{type:'audio/wav'})
 }

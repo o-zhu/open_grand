@@ -12,7 +12,9 @@ Open Grand is a playable concert grand for the browser. Follow one note from a f
 2. Switch on **Live soundboard**. The gold areas show where the spruce moves most. Use **Slow replay** to watch a few milliseconds of vibration at 1/160 speed.
 3. Start [Bach’s C minor fugue](https://open-grand.zhuou557737.chatgpt.site/?piece=bach&t=82.82&vibrations=1) and listen for the second voice. Follow it from the keys into the soundboard.
 
-Click the title to choose Debussy, Bach, Chopin, Mendelssohn or *Vesper Bells*, an original miniature. Drop in a standard MIDI file, MusicXML or compressed MXL. Your files are processed in the browser. **Sound** also has live MIDI input and stereo WAV export.
+Click the title to choose Debussy, Bach, Chopin, Mendelssohn or *Vesper Bells*, an original miniature. Press **Play** to continue through the list in order. Playback stops after the last piece. **Loop** repeats just the current piece.
+
+**Import MIDI** accepts standard MIDI, MusicXML and compressed MXL. You can also drop a file onto the piano. **Export FLAC** saves one complete performance at 24-bit, 48 kHz stereo. Files are processed locally. **Sound** also has live MIDI input and stereo WAV export.
 
 | Control | What it does |
 | --- | --- |

@@ -1,7 +1,8 @@
 import {loadBank} from './lune-assets.mjs'
 import {masterID,prepareConcert,exportConcert} from './lune-concert.mjs'
 import {LuneSampler} from './lune-sampler.mjs'
-import {wav} from './wave.mjs'
+import {withFlac} from './flac-client.mjs'
+import {wav,normalGain,stereoPeak} from './wave.mjs'
 import {scale} from './scale.mjs'
 import {settings,concertPreset,PEDAL} from './sequence.mjs'
 import {voicing} from './voicing.mjs'
@@ -45,7 +46,17 @@ function observed(data){
 }
 export const courseInfo=m=>voicing(scale[m-21],fit)
 const value={...concertPreset,lune:true}
-const modelLevel=()=>value.lune&&!value.mechanical?0:1
+let monitoring=false
+const modelLevel=()=>value.lune&&!monitoring&&!value.mechanical?0:1
+function modelControls(){
+  post({type:'settings',value:monitoring?{...value,lune:false}:value})
+  if(bus)bus.gain.setTargetAtTime(modelLevel(),now(),.008)
+}
+function monitor(on){
+  if(on===monitoring)return
+  monitoring=on
+  modelControls()
+}
 let context,node,bus,ready,engine,start,version=0,pausedAt=0,playing=false
 let fail=()=>{}
 export function onAudioError(f){fail=f}
@@ -127,24 +138,45 @@ export function adjust(updates){
   }
   probe?.shiftStop(value.concert)
   probe?.voicing(value.voice)
-  post({type:'settings',value})
-  if(bus)bus.gain.setTargetAtTime(modelLevel(),now(),.008)
+  modelControls()
   sampler?.adjust(value)
+  keyboard?.adjust(value)
   render?.adjust(value)
   if(playing&&(switched||value.lune&&(masterID(current,value,stops)!==mode||previousVoice!==value.voice))){
     go(current,position(),stops)
   }
 }
-let sampler,render,current,mode,seek,stops={64:concertPreset.sustain}
+let sampler,keyboard,render,current,mode,seek,stops={64:concertPreset.sustain}
 async function instrument(){
   const bank=await loadBank(context)
   if(!sampler){
     sampler=new LuneSampler(context,context.destination,bank)
     sampler.adjust(value)
+    // Share decoded buffers, but keep live voices out of score rescheduling.
+    keyboard=new LuneSampler(context,context.destination,bank)
+    keyboard.adjust(value)
   }
   return sampler
 }
-function silence(){
+let preparing,pendingKeys
+export function prepareKeyboard(){
+  if(!value.lune||keyboard||preparing)return
+  preparing=instrument().catch(()=>fail('Lune II unavailable. Using the physical model for MIDI.'))
+    .finally(()=>{preparing=null})
+}
+// A Note On and its Note Off must never wait on the same download and
+// then fire together. The running physics engine can sound the first
+// phrase immediately. Change back only at a new, unpedalled attack.
+export function midiStrike(clear){
+  if(!value.lune)return
+  prepareKeyboard()
+  if(playing)return
+  if(!keyboard)monitor(true)
+  else if(clear)monitor(false)
+}
+function silence(keepKeys=false){
+  monitor(false)
+  if(!keepKeys){pendingKeys=null;keyboard?.stop()}
   seek?.abort()
   seek=null
   sampler?.stop()
@@ -161,7 +193,7 @@ function physicalJob(job,signal,progress){
     signal.addEventListener('abort',abort,{once:true})
     function run(){
       try{
-        worker=new Worker('./export.js',{type:'module'})
+        worker=job.flac?new Worker('./flac.js',{type:'module'}):new Worker('./export.js',{type:'module'})
         worker.onmessage=({data})=>{
           if(data.error)reject(Error(data.error))
           else if(data.done!==undefined)progress(data.done)
@@ -184,9 +216,9 @@ function physicalJob(job,signal,progress){
     signal.removeEventListener('abort',abort)
   })
 }
-export async function go(song,t,held={},interactive=false){
+export async function go(song,t,held={},interactive=false,keepKeys=false){
   const ticket=++version
-  silence()
+  silence(keepKeys)
   post({type:'stop'})
   current=song;stops={...held};mode=!value.lune||interactive?null:masterID(song,value,held)
   pausedAt=t;start=null;playing=true
@@ -252,27 +284,39 @@ export function live(events){
     if(type===PEDAL&&v!==(stops[key]||0)){stops[key]=v;changed=true}
   }
   if(!context||!value.lune)return
-  if(playing&&changed)go(current,position(),stops)
-  if(events.every(e=>e[1]===PEDAL)&&!sampler?.output)return
-  if(sampler){
-    if(!sampler.output)sampler.live(Object.entries(stops).map(([k,v])=>[0,PEDAL,+k,v]))
-    sampler.live(events);return
+  if(playing&&changed)go(current,position(),stops,false,true)
+  if(monitoring||events.every(e=>e[1]===PEDAL)&&!keyboard?.output&&!pendingKeys)return
+  const initial=()=>Object.entries(stops).map(([k,v])=>[0,PEDAL,+k,v])
+  if(keyboard){
+    if(!keyboard.output)keyboard.live(initial())
+    keyboard.live(events);return
   }
-  const ticket=version
-  instrument().then(piano=>{
-    if(ticket===version)piano.live([...Object.entries(stops).map(([k,v])=>[0,PEDAL,+k,v]),...events])
-  }).catch(error=>{if(ticket===version)fail(error)})
+  // During accompaniment the model is already following the score.
+  // Preserve event spacing if its live samples are still being decoded.
+  if(!pendingKeys){
+    const pending=pendingKeys={origin:now(),events:initial()}
+    instrument().then(()=>{
+      if(pendingKeys!==pending)return
+      pendingKeys=null
+      if(!monitoring)keyboard.live(pending.events)
+    }).catch(error=>{
+      if(pendingKeys===pending){pendingKeys=null;fail(error)}
+    })
+  }
+  const offset=now()-pendingKeys.origin
+  for(const [t,...rest] of events)pendingKeys.events.push([t+offset,...rest])
 }
-export async function bounce(song,progress,signal,held={}){
+export async function bounce(song,progress,signal,held={},flac=false){
   const rate=48000,options={...value,gain:settings.gain}
   held={...held}
   await primed
   signal.throwIfAborted()
   if(!options.lune){
     progress(0)
-    return physicalJob({events:song.events,duration:song.duration,value:options,held},signal,progress)
+    return physicalJob({flac,events:song.events,duration:song.duration,value:options,held},signal,progress)
   }
   const id=masterID(song,options,held)
+  if(id&&flac)return withFlac(signal,stream=>exportConcert(id,options,progress,signal,stream))
   if(id)return exportConcert(id,options,progress,signal)
   if(song.duration>720)throw Error('For this long piece, reset sound before exporting the full concert version.')
   const offline=new OfflineAudioContext(2,Math.ceil((song.duration+5)*rate),rate)
@@ -285,5 +329,10 @@ export async function bounce(song,progress,signal,held={}){
   const buffer=await offline.startRendering()
   signal.throwIfAborted()
   progress(.95)
-  return new Blob([wav(buffer.getChannelData(0),buffer.getChannelData(1),rate)],{type:'audio/wav'})
+  const left=buffer.getChannelData(0),right=buffer.getChannelData(1)
+  if(flac)return withFlac(signal,async stream=>{
+    await stream.start(buffer.length)
+    await stream.write(left,right,normalGain(stereoPeak(left,right)))
+  })
+  return new Blob([wav(left,right,rate)],{type:'audio/wav'})
 }

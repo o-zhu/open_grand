@@ -154,9 +154,12 @@
     <button id="play" aria-label="Play" title="Play (space)" disabled><i data-icon="play"></i></button>
     <button id="next" aria-label="Next piece" title="Next piece"><i data-icon="nextTrack"></i></button>
   </div>
-  <div class="timeline"><time id="elapsed">0:00</time><input id="seek" aria-label="Seek through score" type="range" min="0" max="301" step=".01" value="0"><time id="duration">5:01</time></div>
+  <div class="timeline"><time id="elapsed">0:00</time><input id="seek" aria-label="Seek through score" type="range" min="0" max="301" step=".01" value="0"><time id="duration">5:01</time>
+    <button id="loop" aria-label="Loop current piece" title="Loop current piece" aria-pressed="false"><i data-icon="loop"></i><span>Loop</span></button>
+  </div>
   <div class="volume"><button id="mute" title="Mute" aria-label="Mute"><i data-icon="volume"></i></button><input type="range" aria-label="Volume" id="volume" min="0" max="100" value="76"></div>
-  <div class="import"><button id="import" title="Import MusicXML or MIDI" aria-label="Import score"><i data-icon="import"></i><span>Import score</span></button>
+  <div class="import"><button id="import" title="Import MusicXML or MIDI" aria-label="Import MIDI"><i data-icon="import"></i><span>Import MIDI</span></button>
+  <button id="flac" title="Export FLAC · 24-bit stereo" aria-label="Export FLAC"><i data-icon="export"></i><span>Export FLAC</span></button>
   <input id="file" type="file" hidden accept=".musicxml,.xml,.mxl,.mid,.midi,audio/midi"></div>
 </footer>
 <section class="popup" id="pieces" aria-label="Repertoire" hidden></section>
@@ -191,7 +194,7 @@
   <p>In Sound, choose <strong>Lune II</strong> for the concert tone or <strong>Physical model</strong> to hear the browser calculate the strike and vibration from the mechanics. Try both with the same MIDI file.</p>
   <h3>Play and explore</h3>
   <p>Drag to look around. Pinch or scroll to zoom, and drag with two fingers or the right mouse button to pan. Choose a camera view at the lower left. Choose Keyboard to hold the keys or slide between them. You can also play the chromatic scale with <kbd>A W S E D F T G Y H U J K</kbd>. Change octaves with <kbd>Z</kbd> and <kbd>X</kbd>. Hold <kbd>Shift</kbd> for sustain.</p>
-  <p>Press <kbd>Space</kbd> to play or pause. Click the title to choose music. Import MusicXML, MXL or MIDI to play your own score locally. Click the notation to seek. Open Sound to connect a MIDI keyboard or save the current score as a stereo WAV. Export follows the piano, pedals and hall. The volume control affects listening only. For the full Lune II Sonata, reset the sound before export. The physical model can also render the complete Sonata.</p>
+  <p>Press <kbd>Space</kbd> to play or pause. Click the title to choose music. Playback continues in order and stops after the last piece. Turn on Loop to repeat the current piece. Import MIDI also accepts MusicXML and MXL. Export FLAC saves one complete performance in 24-bit stereo. Click the notation to seek. Open Sound to connect a MIDI keyboard or save the current score as a stereo WAV. Export follows the piano, pedals and hall. The volume control affects listening only. For the full Lune II Sonata, reset the sound before export. The physical model can also render the complete Sonata.</p>
   <h3>Watch the soundboard</h3>
   <p>In Piano, turn on Live soundboard and play a passage. Gold marks places where the board is moving most. The colors follow the combined displacement of 176 modes over the last 24 milliseconds. They share a scale that adapts to the music. The bright rings show recent strikes. Click along either bridge to play a note, or focus the map, choose a note with the arrow keys and press <kbd>Enter</kbd>.</p>
   <p>Choose Slow replay to loop a short slice of motion at 1/160 speed. Blue and gold now show opposite directions. You can pause the music to study the loop or let the performance continue. Choose Live to follow the music again.</p>

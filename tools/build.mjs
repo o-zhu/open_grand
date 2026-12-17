@@ -9,6 +9,15 @@ await build({...opts,entryPoints:['src/board/worker.mjs'],outfile:'dist/field.js
 await build({...opts,entryPoints:{app:'src/app.mjs',methods:'src/methods.mjs',audition:'src/audio/audition.mjs'},splitting:true,outdir:'dist',chunkNames:'assets/[name]-[hash]'})
 await build({...opts,entryPoints:['src/audio/worklet.mjs'],outfile:'dist/worklet.js'})
 await build({...opts,entryPoints:['src/audio/export.mjs'],outfile:'dist/export.js'})
+// Keep the FLAC encoder self-contained for the portable player. Supply
+// Emscripten's wasmBinary directly rather than resolving a remote URL.
+const codecDir='node_modules/libflacjs/dist/libflac.min.wasm.'
+const wasm=readFileSync(codecDir+'wasm').toString('base64')
+const loader=readFileSync(codecDir+'js','utf8')
+const hook='var Module=Module||{};'
+if(!loader.includes(hook))throw Error('Check libFLAC binary embedding')
+const codec=loader.replace(hook,hook+'Module.wasmBinary=Uint8Array.from(atob("'+wasm+'"),c=>c.charCodeAt(0));')
+await build({...opts,entryPoints:['src/audio/flac.mjs'],banner:{js:codec},outfile:'dist/flac.js'})
 for(const f of ['open-grand.jpg','index.html','style.css','mark.svg','methods.html','methods.css'])if(existsSync('src/'+f))copyFileSync('src/'+f,'dist/'+f)
 cpSync('assets/instrument','dist/instrument',{recursive:true,filter:p=>!p.endsWith('.DS_Store')})
 mkdirSync('dist/score')
@@ -37,7 +46,7 @@ if(existsSync('LICENSE'))licenses.push(readFileSync('LICENSE','utf8'))
 licenses.push(readFileSync('NOTICE.txt','utf8'))
 const score=readFileSync('dist/score/NOTICE.txt','utf8')
 licenses.push(score)
-for(const mod of ['three','@fontsource/eb-garamond','@fontsource/outfit','esbuild','meshoptimizer','delaunator','robust-predicates','opensheetmusicdisplay','fflate','midi-file']){
+for(const mod of ['three','@fontsource/eb-garamond','@fontsource/outfit','esbuild','meshoptimizer','delaunator','robust-predicates','opensheetmusicdisplay','fflate','midi-file','libflacjs']){
   const l=['LICENSE','LICENSE.txt','LICENSE.md','LICENSE.MD','LICENSE.TXT','LICENSE-MIT'].find(f=>existsSync('node_modules/'+mod+'/'+f))
   if(!l)throw Error('No license found for '+mod)
   licenses.push(mod+'\n'+readFileSync('node_modules/'+mod+'/'+l,'utf8'))

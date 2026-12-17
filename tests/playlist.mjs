@@ -1,0 +1,70 @@
+// Exercise true audio-clock endings without waiting through entire pieces.
+import assert from 'node:assert/strict'
+import {chromium,webkit} from 'playwright-core'
+import {once} from 'node:events'
+import {server} from '../tools/serve.mjs'
+const site=server().listen(0,'127.0.0.1')
+await once(site,'listening')
+const browser=process.argv.includes('--webkit')?await webkit.launch():await chromium.launch({channel:'chrome'})
+try{
+  const p=await browser.newPage({viewport:{width:1440,height:900}})
+  p.setDefaultTimeout(18000)
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  const url='http://127.0.0.1:'+site.address().port+'/'
+  const click=id=>p.click('#'+id)
+  const title=()=>p.innerText('#title')
+  const end=async()=>p.evaluate(()=>{
+    const s=document.querySelector('#seek')
+    s.value=Number(s.max)-.65
+    s.dispatchEvent(new Event('input',{bubbles:true}))
+  })
+  const beginning=()=>p.waitForFunction(()=>{
+    const t=+document.querySelector('#seek').value
+    return document.body.dataset.playing==='true'&&t>.09&&t<5
+  })
+  await p.goto(url)
+  await p.waitForSelector('#play:enabled')
+  assert.equal(await p.getAttribute('#loop','aria-pressed'),'false')
+  await end()
+  await click('play')
+  await beginning()
+  assert.equal(await title(),'Prelude in E minor')
+  await click('loop')
+  assert.equal(await p.getAttribute('#loop','aria-pressed'),'true')
+  await end()
+  await beginning()
+  assert.equal(await title(),'Prelude in E minor')
+  await click('play')
+  await end()
+  await p.waitForTimeout(800)
+  assert.equal(await p.getAttribute('body','data-playing'),'false')
+  assert.equal(await title(),'Prelude in E minor')
+  await click('loop')
+  await p.goto(url+'?piece=bells&engine=physical')
+  await p.waitForSelector('#play:enabled')
+  assert.equal(await title(),'Vesper Bells')
+  await end()
+  await click('play')
+  await p.waitForSelector('body[data-playing=false]')
+  assert.equal(await title(),'Vesper Bells')
+  assert(+await p.inputValue('#seek')>10)
+  await click('loop')
+  await click('play')
+  await beginning()
+  await end()
+  await beginning()
+  assert.equal(await title(),'Vesper Bells')
+  await click('play')
+  for(const [width,height] of [[1440,900],[1024,750],[768,990],[390,844],[320,640],[844,390],[568,320],[375,300]]){
+    await p.setViewportSize({width,height})
+    const dims=await p.evaluate(()=>['library','previous','play','next','loop','seek','import','flac'].map(id=>{
+      const {x,y,width,height}=document.getElementById(id).getBoundingClientRect()
+      return {id,x,y,width,height}
+    }))
+    for(const d of dims)assert(d.x>=0&&d.x+d.width<=width+1&&d.width>=22&&d.height>=22,JSON.stringify([width,d]))
+    if(process.env.CAPTURE)await p.locator('footer').screenshot({path:'private/midi/footer-'+width+'.png'})
+  }
+  assert.deepEqual(errors,[])
+  console.log('Auto-advance, loop, pause, final stop and 8 layouts passed')
+}finally{await browser.close();site.close()}
