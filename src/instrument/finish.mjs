@@ -517,13 +517,6 @@ export const solidFragment=studio+`
     fresnel+=(1.-fresnel)*pow5(1.-facing)*(.91-.62*rough);
     if(black){
       fresnel=vec3(.047+.69*pow5(1.-facing));
-      // Keep the desk dark between the reflected strips, including
-      // along its curved ears. The fly can cross the same coordinates.
-      if(f==74){
-        float edge=smoothstep(.0,.35,abs(n.z));
-        reflectionColor*=mix(vec3(.31,.23,.19),vec3(.98,.87,.79),edge);
-        reflectionColor+=vec3(.12,.083,.066)*(.34+.66*sat(ray.y));
-      }
       if(P.y<.59)fresnel*=1.38;
       float silk=lobe(ray.y+.185-.082*ray.x,.083,turn);
       float keylight=lobe(ray.x+.47+.13*P.z,.146,turn);
@@ -538,6 +531,30 @@ export const solidFragment=studio+`
         float light=.19+.81*lobe(ray.z+.767-P.z*.042,.119,turn);
         reflectionColor+=vec3(.34,.267,.21)*exp(-sq((P.y-.803)/.061))*light;
       }
+      if(f!=62){
+        // Common clear coat for the case, lid and music desk. Let bright
+        // studio strips through while deepening the black between them.
+        float light=smoothstep(.22,1.55,reflectionColor.g);
+        reflectionColor*=mix(.50,1.04,light);
+        // A graduated silk with a slim return. Project the reflected ray
+        // toward the ceiling for horizontal surfaces and the side
+        // windows for vertical ones. The tilted desk faces the front silk.
+        float top=smoothstep(.18,.85,abs(n.y));
+        float wall=(2.04-clamp(ray.z*6.,-1.,1.)*P.z)/max(.06,abs(ray.z));
+        float roof=(2.42-P.y)/max(.06,ray.y);
+        vec3 hit=P+mix(wall,roof,top)*ray;
+        float u=hit.x+.32*hit.z-2.35;
+        float strength=smoothstep(.2,.66,mix(abs(ray.z),ray.y,top));
+        if(f==74){
+          u=P.z+.81+(ray.z+.06*ray.y)*((P.x+1.04)/max(.1,-ray.x));
+          strength=.82*smoothstep(.25,.7,-ray.x);
+          reflectionColor*=mix(1.,.24,smoothstep(.65,.86,-n.x));
+        }
+        float feather=1.-smoothstep(-.035,.026,u);
+        float strip=feather*(.46*lobe(u+.08,.37,turn)+1.46*lobe(u+.031,.122,turn))
+                   +.44*lobe(u-.061,.022,turn);
+        reflectionColor+=vec3(.92,.965,1.)*strip*strength;
+      }
       float roll=smoothstep(.055,.32,turn);
       reflectionColor=mix(reflectionColor,vec3(.57,.585,.61)+min(reflectionColor*.32,vec3(.21)),roll*.83);
       fresnel=mix(fresnel,vec3(.085),smoothstep(.09,.53,turn));
@@ -545,8 +562,8 @@ export const solidFragment=studio+`
     }
     if(f==61&&clip.w==1.) {
       float planeWeight=smoothstep(.975,.9999,dot(n,leafNormal));
-      vec4 reflected=mirror(reflection,leafUV,1.68)*planeWeight;
-      reflectionColor=reflectionColor*(1.-reflected.a)+reflected.rgb*vec3(1.,.85,.69);
+      vec4 reflected=mirror(reflection,leafUV,1.16)*planeWeight;
+      reflectionColor=reflectionColor*(1.-reflected.a)+reflected.rgb*vec3(1.23,1.14,1.055);
       fresnel*=1.+.63*planeWeight;
     }
     float openFace=0.;
@@ -572,7 +589,7 @@ export const solidFragment=studio+`
     }
     if(f==67&&P.y>.984&&n.y>.9&&clip.w==1.){
       float planeWeight=smoothstep(.952,.999,n.y)*smoothstep(.984,.9859,P.y);
-      vec4 reflected=mirror(upper,rimUV,1.51)*planeWeight;
+      vec4 reflected=mirror(upper,rimUV,1.17)*planeWeight;
       reflectionColor=reflectionColor*(1.-reflected.a)+reflected.rgb;
     }
     if(!black){
