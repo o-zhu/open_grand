@@ -238,6 +238,23 @@ export const solidFragment=studio+`
     }
     return env;
   }
+  // Two low studio cards seen across the keyboard. Intersect the
+  // reflected ray with the lighting plane in metres so the edges travel
+  // along the lacquer as the observer moves. The bass card has a narrow
+  // return beside its feathered face. Leave dark space between the two.
+  vec3 fallboardLights(vec3 p,vec3 ray,float turn){
+    vec2 hit=p.zy+ray.zy*((1.27+p.x)/max(.05,-ray.x));
+    float bass=hit.x+.78-.178*(hit.y-.46);
+    float treble=hit.x-.506+.1*(hit.y-.48);
+    float silk=.136*exp(-sq(bass/.33))+(1.-smoothstep(-.016,.013,bass))*(
+      .78*exp(-sq((bass+.054)/.181))+1.38*exp(-sq((bass+.038)/.074)));
+    float edge=.61*lobe(bass-.045,.015,turn);
+    float warm=.118*exp(-sq(treble/.33))+smoothstep(-.014,.026,treble)*(
+      .74*exp(-sq((treble-.023)/.219))+.89*exp(-sq((treble-.044)/.078)));
+    return smoothstep(.30,.82,-ray.x)*(
+      vec3(.94,.97,1.)*(silk+edge)*(.10+.90*exp(-sq((hit.y-.795)/.52)))
+      +vec3(1.,.92,.85)*warm*(.13+.87*exp(-sq((hit.y-.25)/.43))));
+  }
   // Object-space triplanar projection. Blend the slopes in the tangent
   // plane rather than perturbing each face along its own local normal.
   vec2 bronze(vec3 p,inout vec3 n){
@@ -532,14 +549,25 @@ export const solidFragment=studio+`
       reflectionColor=reflectionColor*(1.-reflected.a)+reflected.rgb*vec3(1.,.85,.69);
       fresnel*=1.+.63*planeWeight;
     }
+    float openFace=0.;
     if(f==62&&clip.w==1.){
       vec3 normal=boardFace.z*vec3(-boardFace.y,boardFace.x,0.);
       float planeWeight=smoothstep(.96,.999,dot(n,normal));
+      openFace=planeWeight*smoothstep(.68,.965,-normal.x);
       float up=dot(P.xy-vec2(${axle[0]},${axle[1]}),boardFace.xy);
       vec2 at=vec2(P.z*boardFace.z/1.44,(up-${centre})/${mapHeight})+.5;
       vec2 uvBoard=(at-boardUV.xy)*boardUV.zw;
-      vec4 reflected=textureGrad(keyboard,uvBoard,dFdx(uvBoard)*1.36,dFdy(uvBoard)*1.36)*planeWeight;
-      reflectionColor=reflectionColor*(1.-reflected.a)+reflected.rgb;
+      // Keep the live mirror sharp but mip-filtered. Its coverage masks
+      // the studio lights. Ease back the gain at grazing angles where
+      // the clear coat already has a strong Fresnel reflection.
+      float width=mix(1.36,1.04,openFace);
+      vec4 reflected=textureGrad(keyboard,uvBoard,dFdx(uvBoard)*width,dFdy(uvBoard)*width)*planeWeight;
+      // Deepen the spaces between existing bright cards. Looking almost
+      // level across the keys, avoid amplifying subpixel slivers of ivory.
+      float roomGain=mix(.48,1.,smoothstep(.28,1.48,reflectionColor.g));
+      vec3 roomLight=mix(reflectionColor,roomGain*reflectionColor+fallboardLights(P,ray,turn),openFace);
+      float gain=1.+1.92*openFace*(1.-smoothstep(.1,.4,fresnel.r))*smoothstep(.035,.165,-ray.y);
+      reflectionColor=roomLight*(1.-reflected.a)+reflected.rgb*gain;
       fresnel*=1.+.48*planeWeight;
     }
     if(f==67&&P.y>.984&&n.y>.9&&clip.w==1.){
@@ -634,7 +662,7 @@ export const solidFragment=studio+`
       color*=vec3(1.05,1.03,1.02);
     }
     if(f==58)color+=vec3(.032,.025,.022)*sat(dot(n,vec3(-.83,-.15,.485)));
-    if(f==62)color+=vec3(.008,.0055,.0033)*exp(-sq((P.y-.804)/.071));
+    if(f==62)color+=vec3(.008,.0055,.0033)*exp(-sq((P.y-.804)/.071))*(1.-.825*openFace);
     if(f==13)color*=1.-.29*state.w;
     if(section>.5){
       float bay=.86+.14*cos(6.15*P.z-.5);
