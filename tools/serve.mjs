@@ -4,7 +4,7 @@ import {extname,resolve,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {execFile} from 'node:child_process'
 const root=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))
-const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.wasm':'application/wasm','.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg','.wav':'audio/wav','.mp3':'audio/mpeg','.mid':'audio/midi','.woff2':'font/woff2','.txt':'text/plain','.json':'application/json'}
+const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.wasm':'application/wasm','.ico':'image/x-icon','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg','.wav':'audio/wav','.mp3':'audio/mpeg','.mid':'audio/midi','.woff2':'font/woff2','.txt':'text/plain','.json':'application/json'}
 export function server(){
   return http.createServer(async(req,res)=>{
     try{

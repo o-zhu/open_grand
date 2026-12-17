@@ -75,7 +75,8 @@ const app=await entry('app',['physical.wasm',...art,...music],
 const audition=await entry('audition',['physical.wasm'],{},[1,0])
 const methods=await entry('methods',[],{'audition.js':classic(audition)},[0,1])
 
-const icon=data('image/svg+xml','mark.svg')
+const icon=data('image/png','grand-32.png')
+const mark=data('image/svg+xml','mark.svg')
 const poster=data('image/webp','instrument/poster.webp')
 function view(name,code){
   const page=text(name+'.html')
@@ -84,7 +85,7 @@ function view(name,code){
     .replace(/url\(\.\/([a-z]+\.woff2)\)/g,(_,f)=>'url('+data('font/woff2',f)+')')
   const body=page.split(/<body[^>]*>/)[1].split('</body>')[0]
     .replace(/<script type="module" src="\.\/\w+\.js"><\/script>/g,'')
-    .replaceAll('src="mark.svg"','src="'+icon+'"')
+    .replaceAll('src="mark.svg"','src="'+mark+'"')
     .replaceAll('src="instrument/poster.webp"','src="'+poster+'"')
     .replaceAll(/href="(?:\.\/)?methods\.html"/g,'href="?inside=1"')
     .replaceAll('href="./"','href="?piece=debussy"')

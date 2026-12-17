@@ -18,7 +18,7 @@ const hook='var Module=Module||{};'
 if(!loader.includes(hook))throw Error('Check libFLAC binary embedding')
 const codec=loader.replace(hook,hook+'Module.wasmBinary=Uint8Array.from(atob("'+wasm+'"),c=>c.charCodeAt(0));')
 await build({...opts,entryPoints:['src/audio/flac.mjs'],banner:{js:codec},outfile:'dist/flac.js'})
-for(const f of ['open-grand.jpg','index.html','style.css','mark.svg','methods.html','methods.css'])if(existsSync('src/'+f))copyFileSync('src/'+f,'dist/'+f)
+for(const f of ['open-grand.jpg','index.html','style.css','mark.svg','grand.svg','grand-32.png','favicon.ico','apple-touch-icon.png','methods.html','methods.css'])if(existsSync('src/'+f))copyFileSync('src/'+f,'dist/'+f)
 cpSync('assets/instrument','dist/instrument',{recursive:true,filter:p=>!p.endsWith('.DS_Store')})
 mkdirSync('dist/score')
 mkdirSync('dist/lune')
