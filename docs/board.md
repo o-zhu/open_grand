@@ -32,6 +32,25 @@ instants across the window while retaining all 176 modes. Color gives a
 relative displacement estimate. It cannot tell you the sound pressure at
 the listener or the travel of the wood in micrometers.
 
+## One attack at a time
+
+[![Three snapshots of the moving soundboard. Blue troughs separate four gold lobes in the first image and five in the last.](images/attacks.jpg)](https://open-grand.zhuou557737.chatgpt.site/?piece=bach&t=169&vibrations=1)
+
+The first image catches a C5 in Bach’s fugue at **2:50.334875**, about
+49 ms after the hammer struck. Four patches of wood move strongly, with
+quiet bands between them. Just a third of a second later, at **2:50.671250**,
+the pattern has shifted. At right, the opening of Debussy’s *Clair de lune*
+at **0:11.403500** produces five distinct lobes.
+
+These stills use the absolute value of a single displacement sample,
+`|u|`, scaled to the peak within each image. Each patch can contain
+contributions from many modes. Averaging over 24 ms softens the narrow
+bands. That is why the [player](https://open-grand.zhuou557737.chatgpt.site/?piece=bach&t=169&vibrations=1)
+usually shows broader areas of motion. For a closer look, capture an
+attack with **Slow replay**. Its two colors also reveal the direction.
+
+[![The live envelope view of the soundboard beside the concert grand](images/live.jpg)](https://open-grand.zhuou557737.chatgpt.site/?piece=bach&t=151&vibrations=1)
+
 ## From the spruce panel to the grid
 
 The [geometry extractor](../tools/board/extract.mjs) reads the outline,

@@ -6,7 +6,7 @@ master=${1:-"outputs/Open Grand.mp4"}
 dir=${2:-outputs/film}
 mix=${3:-private/film/soundtrack.wav}
 mkdir -p "$dir"
-credit='Open Grand · Lune II. Music by Debussy and J. S. Bach. Adapted piano samples from The bitKlavier Grand, Princeton (2021), and room measurements from Detmold University of Music (2020), CC BY 4.0. Fugue score after Kyle Rother, UCT. Full credits and changes at https://github.com/o-zhu/open_grand/blob/main/NOTICE.txt'
+credit='Open Grand · Lune II. Debussy and J. S. Bach, opening excerpts with a held final chord. Adapted piano samples from The bitKlavier Grand, Princeton (2021), and room measurements from Detmold University of Music (2020), CC BY 4.0. Fugue score after Kyle Rother, UCT. Full credits and changes at https://github.com/o-zhu/open_grand/blob/main/docs/film.md#film-credits'
 deliver() {
   name=$1
   audio=$2

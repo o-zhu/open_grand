@@ -1,3 +1,4 @@
+import {title} from './timeline.mjs'
 // Screen type is independent of the scene resolution and the lens.
 import {smooth} from './cameras.mjs'
 const white='#fff7e9',gold='#f4ce8e',light='#efe5d6'
@@ -65,7 +66,7 @@ export function titles(c,t,shot,board){
     c.restore()
     c.globalAlpha=out*smooth((age-(intro?.99:.37))/.63)
     if(intro){
-      type(c,'Take it apart while it plays.',36,x+1,y+79,'sans',light,-.2)
+      type(c,title,36,x+1,y+79,'sans',light,-.2)
     }else{
       type(c,'Play it in your browser.',37,x,y+76,'sans',light,-.2)
       type(c,'github.com/o-zhu/open_grand',30,x,y+135,'sans',gold,.2)

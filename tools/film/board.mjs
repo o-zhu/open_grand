@@ -7,11 +7,11 @@ import {fps,frames} from './timeline.mjs'
 import {clamp} from './cameras.mjs'
 const points=field.nx*field.nz
 export function plate(scene,grids){
-  const w=1500,h=1020,px=Math.min((w-18)/2.13,(h-18)/1.43)
+  const w=2400,h=1632,px=Math.min((w-18)/2.13,(h-18)/1.43)
   const canvas=document.createElement('canvas')
   canvas.style.cssText='position:fixed;left:-3000px;top:0;width:'+w+'px;height:'+h+'px'
   document.body.appendChild(canvas)
-  const paint=livePaint(canvas,8)
+  const paint=livePaint(canvas,12)
   paint.resize()
   const texture=new T.CanvasTexture(canvas)
   texture.colorSpace=T.SRGBColorSpace

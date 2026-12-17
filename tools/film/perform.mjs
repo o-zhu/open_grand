@@ -2,14 +2,14 @@ import {stateAt} from '../../src/action/action.mjs'
 import {trayAt,damperLift} from '../../src/action/pedals.mjs'
 import {laboratory} from '../../src/audio/analysis.mjs'
 import {plan,atOrBefore,concertPreset} from '../../src/audio/sequence.mjs'
-import {trackAt} from './timeline.mjs'
+import {trackAt,filmScore} from './timeline.mjs'
 import {clamp} from './cameras.mjs'
 export function performance(wasm,sheets){
   laboratory(wasm).voicing(concertPreset.voice)
   const songs={}
   const min=concertPreset.sustain
   for(const sheet of sheets){
-    const song=plan(sheet)
+    const song=plan(filmScore(sheet))
     let p={time:0,target:min,position:min,velocity:0}
     const tray=[p]
     for(const e of song.pedals){

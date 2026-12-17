@@ -1,16 +1,16 @@
 # Open Grand
 
-[![Open Grand. Take it apart while it plays. The action, plate and soundboard float above a black concert grand.](src/open-grand.jpg)](https://open-grand.zhuou557737.chatgpt.site/)
+[![Open Grand. Physically simulated concert grand. The action, plate and soundboard float above a black concert grand.](src/open-grand.jpg)](https://open-grand.zhuou557737.chatgpt.site/)
 
-**[Play the piano](https://open-grand.zhuou557737.chatgpt.site/)** · [Take it apart](https://open-grand.zhuou557737.chatgpt.site/?camera=exploded&piece=debussy&t=141) · [Watch Bach move the soundboard](https://open-grand.zhuou557737.chatgpt.site/?piece=bach&t=151&vibrations=1) · [Listen to a single note in layers](https://open-grand.zhuou557737.chatgpt.site/methods.html)
+**[Play the piano](https://open-grand.zhuou557737.chatgpt.site/)** · [Explore the mechanism](https://open-grand.zhuou557737.chatgpt.site/?camera=exploded&piece=debussy&t=0) · [Watch Bach move the soundboard](https://open-grand.zhuou557737.chatgpt.site/?piece=bach&t=90&vibrations=1) · [Listen to a single note in layers](https://open-grand.zhuou557737.chatgpt.site/methods.html)
 
 Open Grand is a playable concert grand for the browser. Follow one note from a fingertip to a felt hammer, through a bank of 243 strings and across a ribbed spruce soundboard. The mechanism keeps playing as you pull it apart.
 
 ## Try this first
 
-1. Open [*Clair de lune* at 2:21](https://open-grand.zhuou557737.chatgpt.site/?piece=debussy&t=141&camera=exploded). Press **Play** and drag to orbit. Find the moving hammer heads below the plate.
+1. Open [the opening of *Clair de lune*](https://open-grand.zhuou557737.chatgpt.site/?piece=debussy&t=0&camera=exploded). Press **Play** and drag to orbit. Find the moving hammer heads below the plate.
 2. Switch on **Live soundboard**. The gold areas show where the spruce moves most. Use **Slow replay** to watch a few milliseconds of vibration at 1/160 speed.
-3. Choose **Action**, switch to **Force** and ease off until the hammer falls short of the string. Try again with just a little more force.
+3. Start [Bach’s C minor fugue](https://open-grand.zhuou557737.chatgpt.site/?piece=bach&t=82.82&vibrations=1) and listen for the second voice. Follow it from the keys into the soundboard.
 
 Click the title to choose Debussy, Bach, Chopin, Mendelssohn or *Vesper Bells*, an original miniature. Drop in a standard MIDI file, MusicXML or compressed MXL. Your files are processed in the browser. **Sound** also has live MIDI input and stereo WAV export.
 
@@ -22,7 +22,9 @@ Click the title to choose Debussy, Bach, Chopin, Mendelssohn or *Vesper Bells*, 
 | **Z** / **X** · **Shift** · **Space** | Change octave · hold sustain · play or pause |
 | **Score** | Follow the performance or click to seek |
 
-[![The concert grand playing beside a live map of its vibrating soundboard](docs/images/live.jpg)](https://open-grand.zhuou557737.chatgpt.site/?piece=bach&t=151&vibrations=1)
+[![Open Grand plays Bach beside a soundboard map with distinct gold lobes on blue](docs/images/fugue.jpg)](https://open-grand.zhuou557737.chatgpt.site/?piece=bach&t=90&vibrations=1)
+
+*From the [launch film](docs/film.md). Short exposures reveal the [patterns that form during an attack](docs/board.md#one-attack-at-a-time).*
 
 ## Two ways to listen
 

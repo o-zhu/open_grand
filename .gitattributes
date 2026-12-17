@@ -5,5 +5,6 @@
 *.mp3 binary
 *.mid binary
 *.wav binary
+*.flac binary
 *.f32 binary
 *.jpg binary

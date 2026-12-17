@@ -1,3 +1,4 @@
+import {title} from './timeline.mjs'
 // Independent 4:5 composition. Change the projection before rendering so
 // the action, ribs and plate remain fully detailed in a narrow field.
 import {smooth} from './cameras.mjs'
@@ -62,7 +63,7 @@ export function portraitTitles(c,t,s,board){
     fan(c,496,63,88,age)
     logotype(c,234+18*(1-on))
     c.globalAlpha=off*smooth((age-.48)/.56)
-    type(c,intro?'Take it apart while it plays.':'Play it in your browser.',47,540,317,'sans',sand,-.42)
+    type(c,intro?title:'Play it in your browser.',47,540,317,'sans',sand,-.42)
     if(!intro){
       dim(c,'rgba(8,6,5,.8)',0,1350,0,1054,off*.68)
       type(c,'github.com/o-zhu/open_grand',40,540,1164,'sans',gold,.1)
