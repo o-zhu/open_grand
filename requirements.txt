@@ -1,0 +1,6 @@
+# Optional scientific checks, compact FLAC generation and film audio.
+# The web player and its normal build run entirely with npm.
+numpy>=2.0,<3
+scipy>=1.13,<2
+soundfile>=0.13,<1
+threadpoolctl>=3.5,<4

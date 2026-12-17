@@ -1,0 +1,9 @@
+*.bin binary
+*.mxl binary
+*.wasm binary
+*.webp binary
+*.mp3 binary
+*.mid binary
+*.wav binary
+*.f32 binary
+*.jpg binary

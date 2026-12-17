@@ -1,0 +1,56 @@
+/* The two strike controls share one slot in the action toolbar. */
+#driveControls,.finger,#riseControl,#forceValue{display:flex;align-items:center}
+#driveControls{gap:clamp(14px,1.4vw,30px);min-width:0}
+.finger,#riseControl{gap:.65rem;min-width:0}
+#driveMode{padding-left:0}
+#dynamic{width:1.9em;white-space:nowrap}
+#forceValue,#riseValue{color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+#actionTools #forceValue{grid-area:auto;gap:.18rem;cursor:text;justify-content:flex-end}
+#newtons{appearance:textfield;-moz-appearance:textfield;color:inherit;background:none;border:0;border-bottom:1px dotted var(--rule);border-radius:0;padding:.24em 0;width:2.55em;text-align:right;font:inherit;font-variant-numeric:tabular-nums}
+#newtons::-webkit-inner-spin-button,#newtons::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#peakForce{width:clamp(86px,9vw,175px)}
+#riseControl{justify-content:flex-start}
+#riseValue{width:3.35em;text-align:right}
+#rise{width:clamp(65px,6.8vw,118px)}
+@media(max-width:1090px){
+  #actionTools[data-drive=force] #driveControls{display:grid;gap:0;flex:1.05}
+  #actionTools[data-drive=force] .finger,#riseControl{display:grid;grid-template-columns:4.3rem 3.45rem minmax(0,1fr)}
+  #actionTools[data-drive=force] #driveMode{min-height:31px}
+  #peakForce,#rise,#riseValue{width:100%}
+}
+@media(max-width:760px){
+  #driveControls{grid-area:2/1/3/-1}
+  #driveControls .finger{width:100%}
+  #dynamic{width:2.1em}
+  #driveMode{min-width:4.3rem;min-height:34px}
+  #cycle #impact{min-height:34px}
+  body[data-view=action]:has(#actionTools[data-drive=force]){--controls:164px}
+  #actionTools[data-drive=force]{grid-template-rows:39px 67px 34px}
+}
+@media(max-height:580px) and (orientation:landscape) and (max-width:1090px){
+  body[data-view=action]:has(#actionTools[data-drive=force]){--controls:68px}
+  #driveControls{flex:1}
+  .finger,#riseControl{gap:.45rem}
+  #actionTools #velocity{flex:1}
+  #actionTools[data-drive=force] .finger,#riseControl{grid-template-columns:4rem 3.1rem minmax(0,1fr)}
+  #actionTools #driveMode{min-width:0}
+  #actionTools[data-drive=force] #cycle{flex:.8}
+}
+@media(max-height:580px) and (orientation:landscape) and (max-width:660px){
+  #actionTools #cycle{flex:0 1 95px}
+  #actionTools[data-drive=force] #cycle{flex:0 1 95px}
+  #actionTools #strike i{display:none}
+  #actionTools{gap:5px}
+}
+/* On short phones, give the graph the transport's space while inspecting
+   the isolated strike. Closing it restores the complete player. */
+@media(max-height:710px) and (orientation:portrait),(max-height:385px) and (orientation:landscape){
+  body[data-view=action]:has(#impactPanel:not([hidden])){--foot:0px}
+  body[data-view=action]:has(#impactPanel:not([hidden])) footer{display:none}
+}
+@container (max-height:162px){
+  #diagnosis #mechanics{flex-direction:row;column-gap:.75em}
+  #diagnosis #mechanics span:nth-child(n+3){display:none}
+  #diagnosis{top:0}
+  #diagnosis #currentNote{font-size:1.3rem}
+}

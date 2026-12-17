@@ -1,0 +1,30 @@
+/* A backdrop filter would make the scrolling menu the containing block. */
+#pieces:has(.performance-credit){backdrop-filter:none;background:#1d1916}
+.performance-credit{
+  position:fixed;z-index:7;width:min(286px,calc(100vw - 16px));overflow:auto;
+  padding:14px 17px;border:1px solid #a68e716e;border-radius:10px;
+  color:var(--fg);background:#1d1916fa;box-shadow:0 10px 36px #0007;
+  text-align:left;font:400 .91rem/1.35 var(--sans)
+}
+.performance-credit small{display:block;color:var(--gold);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase}
+.performance-credit strong{display:block;margin:4px 0 2px;font:400 1.55rem/1.1 var(--serif)}
+.performance-credit span{display:block;color:var(--soft)}
+.performance-credit a{display:inline-block;margin-top:9px;color:var(--gold)}
+.performance-credit a:hover{text-decoration-thickness:2px}
+@media(max-width:690px),(max-height:500px){
+  .performance-credit{padding:9px 12px;font-size:.84rem}
+  .performance-credit strong{font-size:1.28rem}
+  .performance-credit a{margin-top:5px}
+}
+/* Leave room above the list when the reference cannot sit alongside it. */
+@media(max-width:700px){
+  #pieces{max-height:max(90px,calc(100dvh - var(--foot) - 155px))}
+}
+@media(min-width:701px){
+  #pieces{max-height:calc(100dvh - var(--foot) - 10px)}
+}
+
+#pieces .choice > span{min-width:0}
+#pieces .choice b,#pieces .choice small{white-space:normal;max-width:none;line-height:1.24}
+#pieces .choice small{margin-top:3px}
+#pieces .choice i{flex:none;margin-left:8px}

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14110f">
+<title>Open Grand · A concert grand in your browser</title>
+<meta name="description" content="Play a concert grand in your browser. Take it apart while it plays, slow a hammer strike and watch the soundboard bend. Bring your own MIDI.">
+<meta property="og:title" content="Open Grand">
+<meta property="og:description" content="Play a concert grand in your browser. Take it apart while it plays, slow a hammer strike and watch the soundboard bend. Bring your own MIDI.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://open-grand.zhuou557737.chatgpt.site/">
+<meta property="og:image" content="https://open-grand.zhuou557737.chatgpt.site/open-grand.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A concert grand with its plate, strings, dampers and spruce soundboard suspended over the case">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="mark.svg"><link rel="preload" href="serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="app.css">
+</head>
+<body data-view="piano">
+<header>
+<button id="brand" title="Grand view" aria-label="Open Grand home"><img src="mark.svg" alt=""><span>Open <em>Grand</em></span></button>
+<nav aria-label="Explore the instrument">
+<button data-view="piano" aria-pressed="true">Piano</button>
+<button data-view="action" aria-pressed="false">Action</button>
+<button data-view="board" aria-pressed="false">Soundboard</button>
+<button data-view="score" aria-pressed="false">Score</button>
+</nav>
+<div class="right">
+<button id="sound" data-popup="settings" title="Sound and performance" aria-label="Sound and performance"><i data-icon="sliders"></i><span>Sound</span></button>
+<button id="about" title="How to play and how it works" aria-label="About this instrument"><i data-icon="info"></i></button>
+<a id="github" href="https://github.com/o-zhu/open_grand" target="_blank" rel="noopener noreferrer" aria-label="Open Grand on GitHub" title="Source on GitHub"><svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"/></svg></a>
+</div>
+</header>
+<main>
+  <div id="sheet" hidden></div>
+  <div id="space">
+    <img id="poster" src="instrument/poster.webp" alt="A black concert grand with the lid raised and the gold plate exposed">
+    <canvas id="stage" aria-label="3D concert grand. Drag to orbit, pinch or scroll to zoom. Play keys with A W S E D F T G Y H U J K." tabindex="0"></canvas>
+    <svg id="leaders" aria-hidden="true"></svg>
+    <aside id="resonance" aria-label="Soundboard motion" hidden>
+      <div class="fieldArea">
+        <canvas id="displacement" role="img" aria-label="Live soundboard displacement envelope, from quiet to strong"></canvas>
+      </div>
+      <div class="fieldInfo">
+        <div class="fieldHeading"><h2>Soundboard</h2><span id="fieldStatus">At rest</span></div>
+        <div class="fieldScale"><span id="lowLegend">Quiet</span><i></i><span id="highLegend">Strong</span></div>
+        <div class="fieldSwitch" role="group" aria-label="Soundboard display">
+          <button id="envelope" aria-pressed="true" title="Follow the displacement envelope during play">Live</button>
+          <button id="replay" aria-pressed="false" disabled title="Play a note to capture a slow replay">Slow replay</button>
+        </div>
+      </div>
+    </aside>
+    <div id="caption" hidden></div>
+    <div id="diagnosis" hidden>
+      <strong id="currentNote">C4</strong><span id="phase">Rest</span>
+      <div id="mechanics"></div>
+    </div>
+    <div class="toolbar">
+      <button id="camera" data-popup="views"><i data-icon="camera"></i><span id="shot">Grand view</span><i data-icon="next"></i></button>
+      <div id="coverControl" hidden>
+        <button id="uncover" title="Open the fallboard">Open</button>
+        <input id="coverPosition" type="range" min="0" max="100" step="0.1" value="0" aria-label="Fallboard position" aria-valuetext="Open">
+        <button id="coverKeys" title="Close the fallboard">Close</button>
+      </div>
+      <div id="workshop" hidden>
+        <div id="liftControl" hidden>
+          <button id="applyPedal" aria-pressed="false" title="Toggle the right pedal">Sustain</button>
+          <input id="benchDepth" type="range" min="0" max="100" value="10" step="1" aria-label="Right pedal depth" aria-describedby="liftValue">
+          <output for="benchDepth" id="liftValue" aria-live="off">Lift 0.00 mm</output>
+        </div>
+        <button id="trace"><span id="traceTo">Trace sustain</span><i data-icon="next"></i></button>
+      </div>
+      <div class="right">
+        <button id="lidControl" data-stop="full" aria-label="Lid on full stick. Use short stick">
+          <svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 16h26v5H3z"/>
+            <path id="lidOutline" d="M3 14 26 2M23 16 20 5.2"/>
+          </svg>
+          <span id="lidState">Full stick</span>
+        </button>
+        <button id="fallboard" aria-label="Fallboard" title="Close fallboard" aria-pressed="false"><i data-icon="fall"></i><span>Fallboard</span></button>
+        <button id="deskControl" aria-label="Music shelf" title="Remove music shelf" aria-pressed="true"><i data-icon="stand"></i><span>Music shelf</span></button>
+        <button id="vibrations" aria-label="Live soundboard" title="Show soundboard motion" aria-pressed="false" aria-controls="resonance"><i data-icon="waves"></i><span>Live soundboard</span></button>
+        <button id="labels" hidden aria-pressed="true" title="Toggle labels" aria-label="Labels"><i data-icon="tag"></i><span>Labels</span></button>
+        <button id="reset" title="Reset camera" aria-label="Reset camera"><i data-icon="reset"></i></button>
+        <button id="expand" title="Full screen" aria-label="Full screen"><i data-icon="expand"></i></button>
+      </div>
+    </div>
+    <div id="board" hidden></div>
+  </div>
+  <section id="impactPanel" hidden aria-label="Hammer force on resting strings">
+    <div class="contactInfo">
+      <select id="signal" aria-label="Impact measurement">
+        <option value="force">Contact force</option>
+        <option value="wire1">Wire 1 force</option>
+        <option value="wire2">Wire 2 force</option>
+        <option value="wire3">Wire 3 force</option>
+        <option value="strings">String energy</option>
+        <option value="hammer">Hammer energy</option>
+        <option value="shaft">Shank energy</option>
+        <option value="work">Work on felt</option>
+        <option value="bend">Shank bend</option>
+        <option value="twist">Shank twist</option>
+      </select>
+      <div><b id="force"></b><span id="instant"></span></div>
+      <span id="felt"></span>
+    </div>
+    <div class="trace">
+      <div id="forcePlot">
+        <svg viewBox="0 0 600 64" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="shadow" x2="0" y2="100%"><stop stop-color="#dfb671" stop-opacity=".48"/><stop offset="100%" stop-color="#dfb671" stop-opacity=".06"/></linearGradient></defs>
+          <path id="restAxis" fill="none" stroke="#ecdcba70" stroke-width="1" stroke-dasharray="2 5" vector-effect="non-scaling-stroke"></path>
+          <path id="forceArea" fill="url(#shadow)"></path>
+          <path id="forceOutline" fill="none" stroke="#edcd94" stroke-width="1.7" vector-effect="non-scaling-stroke"></path>
+        </svg>
+        <div id="forceCursor"></div>
+        <input id="forceScrub" aria-label="Explore contact force over time" type="range" min="0" max="100" value="0">
+      </div>
+      <div class="ticks"><span>0 ms</span><div><button id="forcePlay">Replay</button><button id="forceMax">Peak force</button></div><span id="span"></span></div>
+    </div>
+    <div class="contactInfo">
+      <span>Hammer energy at impact</span>
+      <div><b id="energy"></b><span id="contacts"></span></div>
+      <span id="rebound"></span>
+      <span id="wire"></span>
+    </div>
+    <button id="forceClose" aria-label="Close force graph"><i data-icon="close"></i></button>
+  </section>
+  <div id="actionTools" hidden>
+    <button id="strike" class="accent"><i data-icon="hammer"></i>Strike</button>
+    <select id="pitch" aria-label="Key for a single strike"></select>
+    <div id="driveControls">
+      <div class="finger">
+        <select id="driveMode" aria-label="Strike control"><option value="touch">Touch</option><option value="force">Force</option></select>
+        <output for="velocity" id="dynamic">mp</output>
+        <input id="velocity" aria-label="Strike velocity" type="range" min="0" max="127" value="54">
+        <label id="forceValue" hidden><input id="newtons" type="number" min=".2" max="16" step=".01" value="5.00" inputmode="decimal" aria-label="Exact peak force in newtons"> N</label>
+        <input hidden id="peakForce" aria-label="Peak fingertip force" type="range" min=".20" max="16" step=".01" value="5">
+      </div>
+      <label id="riseControl" hidden>Rise <output id="riseValue" for="rise">60 ms</output><input id="rise" aria-label="Time to peak force" type="range" min="10" max="200" step="5" value="60"></label>
+    </div>
+    <select id="slow" aria-label="Strike playback speed"><option value="1">Real time</option><option value="8">8× slower</option><option value="24" selected>24× slower</option><option value="64">64× slower</option></select>
+    <div id="cycle"><button id="impact" aria-pressed="false" title="Pause at peak force and inspect the contact" aria-label="Inspect impact force"><i data-icon="graph"></i><span>Impact</span></button><input id="travel" type="range" min="0" max="1000" value="0" aria-label="Scrub one key stroke"><output id="ms">0 ms</output></div>
+  </div>
+</main>
+<footer>
+  <button id="library" data-popup="pieces" aria-label="Choose a piece">
+    <span><b id="title">Clair de lune</b><i data-icon="down"></i></span>
+    <span id="composer">Claude Debussy</span>
+  </button>
+  <div class="transport">
+    <button id="previous" aria-label="Previous piece" title="Previous piece"><i data-icon="prevTrack"></i></button>
+    <button id="play" aria-label="Play" title="Play (space)" disabled><i data-icon="play"></i></button>
+    <button id="next" aria-label="Next piece" title="Next piece"><i data-icon="nextTrack"></i></button>
+  </div>
+  <div class="timeline"><time id="elapsed">0:00</time><input id="seek" aria-label="Seek through score" type="range" min="0" max="301" step=".01" value="0"><time id="duration">5:01</time></div>
+  <div class="volume"><button id="mute" title="Mute" aria-label="Mute"><i data-icon="volume"></i></button><input type="range" aria-label="Volume" id="volume" min="0" max="100" value="76"></div>
+  <div class="import"><button id="import" title="Import MusicXML or MIDI" aria-label="Import score"><i data-icon="import"></i><span>Import score</span></button>
+  <input id="file" type="file" hidden accept=".musicxml,.xml,.mxl,.mid,.midi,audio/midi"></div>
+</footer>
+<section class="popup" id="pieces" aria-label="Repertoire" hidden></section>
+<section class="popup" id="views" aria-label="Camera views" hidden></section>
+<section class="popup" id="settings" aria-label="Sound and performance" hidden>
+  <div class="row"><h2>Sound</h2><button data-close aria-label="Close sound settings"><i data-icon="close"></i></button></div>
+  <div class="smallVolume"><label for="mobileVolume">Volume <output id="mobileVolumeValue"></output></label><input id="mobileVolume" type="range" min="0" max="100" value="76"></div>
+  <label for="engine">Sound engine <select id="engine"><option value="lune">Lune II</option><option value="physical">Physical model</option></select></label>
+  <label for="voice">Hammer voicing <output id="voiceValue" for="voice"></output></label>
+  <input id="voice" type="range" min="-100" max="100" step="5" value="0">
+  <label for="venue">Room <select id="venue"><option value="2">Concert hall</option><option value="1">Scoring hall</option><option value="0">Recital stage</option><option value="dry">Dry piano</option></select></label>
+  <label for="room">Reflections <output id="roomValue"></output></label>
+  <input id="room" type="range" min="0" max="100" value="100">
+  <label for="actionNoise">Action noise <output id="actionNoiseValue"></output></label>
+  <input id="actionNoise" type="range" min="0" max="100" value="0">
+  <label for="tempo">Tempo <output id="tempoValue"></output></label>
+  <input id="tempo" type="range" min="40" max="150" value="100" step="5">
+  <label for="glint">Highlight played keys <input id="glint" type="checkbox" checked></label>
+  <label for="stopType">Soft pedal <select id="stopType" title="Hammer spacing on three-string notes"><option value="factory">Traditional · 2 wires</option><option value="concert">Concert · 3 wires</option></select></label>
+  <div class="pedals"><button id="soft" aria-pressed="false" title="Una corda">Soft</button><button id="hold" aria-pressed="false">Sostenuto</button><button id="sustain" aria-pressed="false">Sustain</button></div>
+  <label for="sustainDepth">Sustain depth <output id="depthValue" for="sustainDepth">10%</output></label>
+  <input id="sustainDepth" type="range" min="0" max="100" value="10" step="1">
+  <label for="continuous">Continuous MIDI pedal <input id="continuous" type="checkbox" title="Use the full range of controller 64 in MIDI files and on connected keyboards"></label>
+  <div class="row buttons"><button id="midi"><i data-icon="keys"></i>MIDI input</button><button id="save"><i data-icon="save"></i>Export WAV</button></div>
+  <a class="listenLink" href="methods.html" target="_blank" rel="noopener">Inside the sound</a>
+  <div class="row"><button id="defaults">Reset sound</button><button id="panic">Stop all notes</button></div>
+</section>
+<dialog id="info">
+  <div class="row"><h2>Open Grand</h2><button data-close aria-label="Close information" autofocus><i data-icon="close"></i></button></div>
+  <div class="prose">
+  <p>Open Grand is an 88-key piano you can take apart while it plays. Follow one note from the key to the strings, then see how it moves the spruce soundboard.</p>
+  <p>In Sound, choose <strong>Lune II</strong> for the concert tone or <strong>Physical model</strong> to hear the browser calculate the strike and vibration from the mechanics. Try both with the same MIDI file.</p>
+  <h3>Play and explore</h3>
+  <p>Drag to look around. Pinch or scroll to zoom, and drag with two fingers or the right mouse button to pan. Choose a camera view at the lower left. Choose Keyboard to hold the keys or slide between them. You can also play the chromatic scale with <kbd>A W S E D F T G Y H U J K</kbd>. Change octaves with <kbd>Z</kbd> and <kbd>X</kbd>. Hold <kbd>Shift</kbd> for sustain.</p>
+  <p>Press <kbd>Space</kbd> to play or pause. Click the title to choose music. Import MusicXML, MXL or MIDI to play your own score locally. Click the notation to seek. Open Sound to connect a MIDI keyboard or save the current score as a stereo WAV. Export follows the piano, pedals and hall. The volume control affects listening only. For the full Lune II Sonata, reset the sound before export. The physical model can also render the complete Sonata.</p>
+  <h3>Watch the soundboard</h3>
+  <p>In Piano, turn on Live soundboard and play a passage. Gold marks places where the board is moving most. The colors follow the combined displacement of 176 modes over the last 24 milliseconds. They share a scale that adapts to the music. The bright rings show recent strikes. Click along either bridge to play a note, or focus the map, choose a note with the arrow keys and press <kbd>Enter</kbd>.</p>
+  <p>Choose Slow replay to loop a short slice of motion at 1/160 speed. Blue and gold now show opposite directions. You can pause the music to study the loop or let the performance continue. Choose Live to follow the music again.</p>
+  <h3>From key to string</h3>
+  <p>In Grand view, use Full stick to try the shorter prop and then close the lid. Fallboard opens and closes the cover over the keys. Music shelf removes or restores the desk. The desk comes out when the lid closes and returns to your chosen setting when the lid reopens. These controls change the view only.</p>
+  <p>In Exploded view, the dotted lines connect the bolt holes, the action and three damper wires to their seats. Choose Trace sustain to see the right pedal working with the cabinet removed. Move the slider slowly. The rod and lever take up the slack before the pitman raises the tray enough to lift the dampers. The readout measures the model’s pedal-induced lift. The keys can lift individual dampers farther. Choose Damper levers to see the wires move through their guide.</p>
+  <p>In Pedals, click a brass pedal to engage it and click again to release it. Full action shows all 88 mechanisms out of the piano. Keybed shows the fixed levers and spruce underneath. Soundboard face and Soundboard ribs show the two sides of the same panel.</p>
+  <p>In Sound, press Soft to shift the action sideways. On a three-string note, Traditional leaves the left wire untouched. Concert moves a shorter distance, so all three meet a different part of the felt. Shift distances are estimates. A WAV includes the Soft and Sustain settings in effect when you export.</p>
+  <p>In Sound, slide Hammer voicing left to soften the felt or right for a brighter attack. This changes new strikes. Choose Dry piano to hear the strings and soundboard without room reflections. Set Action noise to zero to mute the mechanism. Reset sound restores Lune II in the concert hall with 10% sustain depth and 100% reflections. Choose <a href="./methods.html" target="_blank" rel="noopener">Inside the sound</a> to hear the strings, soundboard, duplex and mechanism separately.</p>
+  <p>Try a low G at 45, 50 and 55% sustain depth. Listen as the damper catches the string and its quieter vibrations linger. The slider sets a minimum depth during score playback and export. Sustain switches between full pedal and your chosen depth. Reset sound restores 10% sustain depth and 100% reflections. For keyboards or MIDI files with a continuous pedal, enable Continuous MIDI pedal to hear the full range of controller 64. The standard setting treats values of 64 and above as full sustain.</p>
+  <p>In Action, choose a note and press Strike. Slow down the motion or drag through the stroke. Impact freezes the hammer at peak force. Replay stretches that brief contact to 1.8 seconds while the sound rings at normal speed. Drag on the graph to see the felt compress. Choose Contact force above the reading to see individual wires, energy transfers, shank bending or twist. Wire 1 is nearest the bass. Work on the felt includes the energy it can give back before the hammer leaves. The graph assumes the strings start at rest. At the lightest touch the hammer falls short and the damper lifts silently. Play a score to follow its leading strikes at performance speed.</p>
+  <p>For a single strike, switch Touch to Force to set how hard and how quickly the finger presses. Rise is the time to peak finger force. Drag the slider or type a value in newtons. Try C4 at 0.50, 0.55 and 0.60 N with a 60 ms rise and sustain off. The key can stall, the hammer can fall short, or the note can sound. Impact shows the separate force between hammer and strings.</p>
+  <p>The key drives a hinged mechanism until the jack lets go. Hammer speed at the string sets the initial energy. Compressing the felt drives the bending modes of one, two or three strings. The bridge transfers their motion to the spruce board. Lune II adds a stereo concert hall. Scoring hall and Recital stage offer two closer perspectives.</p>
+  <p>Geometry combines manufacturer specifications, published scale observations and estimates. Touch timing draws on measured key and hammer trajectories. The force experiment combines published regulation settings with estimates from a second piano. Contact readouts predict a strike on resting strings. The model simplifies joint forces, bridge coupling, room acoustics and fast repetitions.</p>
+  <h3>Listening reference</h3>
+  <p>Voicing was calibrated against <a href="https://bitklavier.com/the-bitklavier-grand/" target="_blank" rel="noopener">The bitKlavier Grand</a>, a piano library recorded in Princeton’s Taplin Auditorium. Matt Wang played, Andrés Villalta recorded and Dan Trueman produced the collection. We measured tuning, spectra and decay under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Lune II voices the recorded strings by touch and overtone. The five performance studies follow the timing, touch and pedal of the credited recordings. At the concert preset you hear 48 kHz Lune II renders of the MIDI. Live keys, imported music and changes to tempo, voicing or pedal use the interactive Lune II keyboard. Hover over a title to see its reference performance.</p>
+  <p><a href="./methods.html" target="_blank" rel="noopener">Listen to the parts of a note · Model and sources</a> · <a href="./score/NOTICE.txt" target="_blank" rel="noopener">Scores and credits</a> · <a href="./licenses.txt" target="_blank" rel="noopener">Licenses</a></p>
+  <p class="muted"><a href="https://github.com/o-zhu/open_grand" target="_blank" rel="noopener noreferrer">Source on GitHub</a> · MIT code · Independent project</p>
+  </div>
+</dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="drop" hidden>Open a MusicXML or MIDI score</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

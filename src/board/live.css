@@ -1,0 +1,124 @@
+/* Keep one camera row. On smaller screens the icons keep their full hit areas. */
+.toolbar .right{white-space:nowrap}
+.toolbar .right :is(#lidControl,#fallboard,#deskControl,#vibrations){gap:.48em;margin:0}
+.toolbar .right :is(#fallboard,#deskControl,#vibrations) i svg{width:1.15em;height:1.15em}
+#deskControl:disabled{cursor:default;opacity:.4}
+#deskControl[aria-pressed=true]:not(:hover){color:var(--fg)}
+#deskControl[aria-pressed=false]:not(:disabled){color:var(--soft)}
+#deskControl[aria-pressed=false] i{position:relative}
+#deskControl[aria-pressed=false] i::after{content:"";position:absolute;left:-10%;right:-10%;top:50%;height:1px;background:currentColor;box-shadow:0 1px 1px #1b1411;transform:rotate(-46deg)}
+#vibrations{position:relative}
+#vibrations[aria-pressed=true]::after{content:"";position:absolute;inset:auto 7% 0;height:1px;background:var(--gold)}
+@media(max-width:1020px){
+ .toolbar .right :is(#fallboard,#deskControl) span{display:none}
+}
+@media(max-width:765px){
+ #vibrations span,#lidState{display:none}
+ body[data-view=piano] .toolbar .right{gap:0}
+}
+@media(max-width:540px){
+ .toolbar .right button{min-width:37px}
+ body[data-view=piano] #camera [data-icon=camera]{display:none}
+}
+@media(max-width:388px){
+ body[data-view=piano] .toolbar .right button{min-width:clamp(30px,9.8vw,37px)}
+ body[data-view=piano] .toolbar .right i svg{width:1.07em;height:1.07em}
+ body[data-view=piano] #shot{white-space:nowrap}
+}
+@media(max-width:344px){
+ body[data-view=piano] .toolbar{left:9px;right:9px}
+ body[data-view=piano] #camera{font-size:.95rem;gap:1px}
+}
+/* Keep diagrams from fighting the additional switch at middle widths. */
+@media(min-width:766px) and (max-width:1140px){
+ #space:has(#workshop:not([hidden]),#coverControl:not([hidden])) #vibrations span{display:none}
+}
+@media(min-width:761px) and (max-width:970px) and (min-height:501px){
+ #space .toolbar #workshop{position:absolute;left:50%;transform:translateX(-50%);bottom:48px}
+}
+@media(max-width:850px) and (max-height:500px){
+ #space .toolbar .right{gap:0}
+ #space:has(#workshop:not([hidden]),#coverControl:not([hidden])) #camera [data-icon=camera]{display:none}
+ #space:has(#workshop:not([hidden]),#coverControl:not([hidden])) .right button{min-width:32px}
+ #space #labels span{display:none}
+}
+
+/* A second drawing surface beside the instrument. Leave the pointer rays
+   and the annotation coordinates in exactly the 3D canvas rectangle. */
+#space.withBoard{--strip:min(37vw,56vh);--bar:clamp(65px,10vh,108px);--divide:calc((100cqh - var(--bar)) * .58)}
+/* On a narrow stage the pedal or cover slider moves above the camera row.
+   Both the instrument and the map share the remaining space. */
+@media(max-width:970px) and (min-height:501px),(max-width:895px) and (orientation:portrait){
+ #space.withBoard:has(#workshop:not([hidden]),#coverControl:not([hidden])){--bar:calc(96px + clamp(15px,3.4vh,40px))}
+}
+@media(orientation:landscape) and (max-height:420px){
+ #space.withBoard{--strip:min(45vw,54vh + 104px)}
+}
+#space.withBoard :is(#stage,#leaders){width:calc(100% - var(--strip))}
+#space.withBoard #poster{--frame-w:calc(100cqw - var(--strip))}
+#resonance{
+ position:absolute;right:0;top:2%;bottom:var(--bar);width:var(--strip);padding:0 var(--pad) 0 0;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(5px,1.2cqh,14px);
+ text-shadow:0 1px 8px #160d07;isolation:isolate
+}
+#resonance::before{content:"";position:absolute;inset:0 0 -4% -8%;background:radial-gradient(ellipse at 54% 48%,#110f0d94,transparent 73%);z-index:-1}
+.fieldArea{flex:auto;position:relative;min-height:0;min-width:0;width:100%}
+#displacement{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:manipulation}
+#displacement:focus-visible{border-radius:8px;outline:1px solid #eccf9baf;outline-offset:-1px}
+.fieldInfo{display:grid;gap:9px;width:clamp(clamp(216px,17.6vw,288px),32cqh,370px);max-width:100%;font-size:clamp(.8rem,.98vw,1rem)}
+.fieldHeading,.fieldScale{display:flex;gap:.86em;align-items:center;justify-content:space-between}
+.fieldHeading h2{margin:0;font:400 clamp(1.25rem,1.75vw,1.9rem)/1.1 var(--serif)}
+#fieldStatus{font-variant-numeric:tabular-nums;color:var(--gold);white-space:nowrap}
+#resonance[data-mode=replay] #fieldStatus::before{content:"1/160  ·  "}
+.fieldScale{gap:.65em;color:var(--soft);font-size:.86em;line-height:1}
+.fieldScale i{height:5px;border-radius:3px;flex:1;background:linear-gradient(90deg,#181e20,#183b4f,#1c6d84,#42adab,#dca656,#ffd273,#fff7d3);box-shadow:0 0 0 .7px #f5dcac40}
+#resonance[data-mode=replay] .fieldScale i{background:linear-gradient(90deg,#57d2ec,#2a7792,#181e20,#c4813a,#ffe099)}
+.fieldSwitch{display:grid;grid-template-columns:.85fr 1.25fr;border-radius:8px;border:1px solid #ead7b334;padding:3px;background:#150f0d75}
+.fieldSwitch button{min-height:31px;line-height:1.15;white-space:nowrap;border-radius:5px}
+.fieldSwitch button[aria-pressed=true]{background:#ecd19d1f}
+.fieldSwitch button:disabled{cursor:default;color:var(--soft);opacity:.7}
+#replay{position:relative;overflow:hidden}
+#replay[aria-pressed=true]::after{content:"";position:absolute;inset:auto 0 0;width:var(--progress,0%);height:2px;background:var(--gold)}
+@container (max-aspect-ratio:1/1) or ((max-width:620px) and (max-aspect-ratio:1.32/1)){
+ #space.withBoard :is(#stage,#leaders){width:100%;height:var(--divide)}
+ #space.withBoard #poster{--frame-h:var(--divide);--frame-w:100cqw}
+ #space.withBoard #resonance{inset:var(--divide) 0 var(--bar);width:100%;flex-direction:row;gap:1vw;padding:0 var(--pad)}
+ .fieldArea{height:100%;width:auto;flex:1}
+ .fieldInfo{width:min(36%,236px);gap:10px}
+}
+@container (max-width:620px) and (max-aspect-ratio:1.32/1){
+ .fieldHeading{display:grid;gap:4px}
+ .fieldScale{font-size:.76em;gap:5px}
+ .fieldInfo{font-size:.75rem;gap:8px}
+ .fieldHeading h2{font-size:1.15rem}
+ .fieldSwitch{grid-template-columns:1fr}
+}
+@container (max-height:450px) and (max-aspect-ratio:1.32/1){
+ .fieldInfo{gap:5px}
+ .fieldSwitch button{min-height:28px}
+}
+@container (max-height:395px) and (max-aspect-ratio:1.32/1){
+ .fieldScale{display:none}
+}
+@container (max-height:450px) and (aspect-ratio > 1.32/1){
+ #space.withBoard #resonance{top:2px;bottom:46px;padding:0 12px}
+ .fieldInfo{gap:4px;width:184px;font-size:.74rem}
+ .fieldHeading h2{font-size:1.05rem}
+ .fieldScale{display:none}
+ .fieldSwitch button{min-height:27px}
+ #resonance[data-mode=replay] #fieldStatus::before{content:""}
+}
+@container (max-height:315px) and (aspect-ratio > 1.32/1){
+ #space.withBoard #resonance{flex-direction:row;gap:0}
+ .fieldArea{height:100%;width:auto;flex:1}
+ .fieldHeading{display:grid;gap:4px}
+ .fieldInfo{width:102px;gap:6px}
+ .fieldSwitch{grid-template-columns:1fr}
+}
+@container (aspect-ratio > 1.32/1) and (max-width:625px){
+ .fieldInfo{font-size:.7rem}
+ .fieldHeading{gap:2px}
+ .fieldHeading h2{font-size:1rem}
+ .fieldSwitch{grid-template-columns:1fr}
+ #resonance[data-mode=replay] #fieldStatus::before{content:""}
+}

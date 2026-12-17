@@ -1,0 +1,51 @@
+{
+  "name": "open-grand",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "portable": "npm run build && node tools/portable.mjs",
+    "test:portable": "npm run portable && npm run scores && node tools/test.mjs portable",
+    "dev": "npm run build && node tools/serve.mjs",
+    "test": "node tools/test.mjs core",
+    "test:geometry": "node tools/test.mjs geometry",
+    "test:physics": "node tools/test.mjs physics",
+    "test:browser": "npm run build && npm run scores && node tools/test.mjs browser",
+    "test:velocity": "node tools/test.mjs velocity",
+    "test:concert": "npm run scores && node tools/test.mjs concert",
+    "scores": "node tools/read-scores.mjs",
+    "start": "node tools/serve.mjs",
+    "build:wasm": "sh tools/dsp.sh && sh tools/board/project.sh",
+    "build:geometry": "sh tools/instrument-bake.sh",
+    "midi": "node tools/midi.mjs",
+    "film:prepare": "npm run build && npm run scores && node tools/film/fields.mjs",
+    "film:proof": "node tools/film/render.mjs proof",
+    "film": "node tools/film/render.mjs movie"
+  },
+  "devDependencies": {
+    "@fontsource/eb-garamond": "5.3.1",
+    "@fontsource/outfit": "5.3.1",
+    "delaunator": "5.1.0",
+    "esbuild": "0.28.2",
+    "meshoptimizer": "1.0.1",
+    "playwright-core": "1.66.0",
+    "three": "0.181.2"
+  },
+  "dependencies": {
+    "fflate": "0.8.4",
+    "midi-file": "1.2.4",
+    "opensheetmusicdisplay": "3.0.0"
+  },
+  "description": "An open-source concert grand for the browser, with a playable 3D action, MIDI, physical synthesis and a live soundboard.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/o-zhu/open_grand.git"
+  },
+  "homepage": "https://open-grand.zhuou557737.chatgpt.site",
+  "bugs": "https://github.com/o-zhu/open_grand/issues",
+  "private": true
+}

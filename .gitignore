@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.cache/
+.venv/
+.DS_Store
+private/
+outputs/
+__pycache__/
+*.pyc
+.openai/
+*.log
+.env
+.env.*

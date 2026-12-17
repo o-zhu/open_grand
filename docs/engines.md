@@ -1,0 +1,91 @@
+# Hearing the model
+
+Open **Sound → Sound engine → Physical model**. Play a built-in piece, import
+a MIDI file or connect a keyboard with **MIDI input**. The URL parameter
+`?engine=physical` selects this mode on load. Add `&vibrations=1` to open
+the live soundboard.
+
+For a short experiment, choose **Dry piano**, set **Sustain depth** to zero
+and play a chord. Try it again with sustain held and release the keys.
+Watch **Live soundboard** as the chord fades. **Slow replay** shows the
+signed motion behind the live display. Try switching engines during playback
+to hear the same passage with the same timing and controls. A switch keeps
+the score position. A paused score stays paused. Held live notes end at
+the switch. **Reset sound** restores Lune II.
+
+## Where the sound comes from
+
+| Source | Lune II (default) | Physical model |
+| --- | --- | --- |
+| Featured performances at matching settings | Pre-rendered stereo masters | Synthesis from score events |
+| Other scores, imported MIDI and live keys | Velocity-layered piano samples | Synthesis from hammer strikes |
+| Live soundboard | A parallel simulation follows the performance | The simulation producing the sound |
+| Action noise | Optional modeled mechanical layer | One of five modeled contributions |
+
+The [score planner](../src/audio/sequence.mjs) converts key velocity and
+timing into a key motion, hammer speed at contact and release. Both a
+live gesture and a score can hold a key or a pedal. The
+[engine](../src/audio/engine.mjs) applies events at sample boundaries.
+Pedal controllers 64, 66 and 67 operate sustain, sostenuto and soft pedal.
+Turn on **Continuous MIDI pedal** to retain intermediate sustain depths.
+
+In the [C solver](../src/audio/core.c), a hammer meets the wires in their
+current state. The wires couple through the bridge. The load on the board
+depends on damper contact, and raised strings can exchange energy with
+the board. The stereo output combines the speaking strings, soundboard,
+action, sympathetic strings and duplex segments. **Inside the sound**
+lets you listen to these contributions separately. Its demos use 26%
+action noise for the full piano and every solo. The main player starts
+at 0% and has its own action control. The live vibration
+display reads [176 signed modal coordinates](../src/audio/plate-capture.mjs)
+from the running solver.
+
+Physical mode bypasses the Lune II bank and concert masters. It still
+uses [fitted parameters](../src/audio/model.json) informed by recorded
+piano tones. The concert hall includes an adapted measured room response
+embedded in the WebAssembly module. Choose **Dry piano** to remove room
+reflections. See [credits and license terms](../NOTICE.txt) for the
+calibration and acoustic data.
+
+## Timing and export
+
+The browser normally runs an [AudioWorklet](../src/audio/worklet.mjs).
+The compatibility path uses the same event scheduler and solver. On
+seeking or resuming, a [worker](../src/audio/seek.mjs) reconstructs up to
+about 3.5 seconds of preceding music and transfers the state to the audio
+thread. The start aligns to a 128-frame boundary. Older ringing notes are
+approximate. A live strike during preparation takes priority and uses the
+faster reconstruction from held keys and pedal history. That path also
+works when a seek worker is unavailable.
+
+**Export WAV** renders the entire selected score. It excludes live
+overdubs and ignores the listening volume. Physical export keeps manual
+sustain and soft pedal settings. Sostenuto follows the score because it
+captures keys that are already down. The [WAV worker](../src/audio/export.mjs)
+uses one continuous solver at 48 kHz, adds a two-second tail and fades the
+last 1.5 seconds. It applies one peak-based gain across both channels
+before writing 16-bit stereo PCM. Long scores take more compute time and
+temporary storage. Press **Cancel** to stop an export.
+
+## Check the implementation
+
+After installing the project dependencies, run these from the repository root.
+
+```sh
+node tests/physical-player.mjs
+node tests/seek.mjs
+node tests/live-plate.mjs
+node tests/listening.mjs
+```
+
+The player test blocks recording access during physical playback and
+export. It checks live input, transport and engine changes, compares
+stereo samples to the solver and checks the worker WAV against the
+[offline renderer](../src/audio/offline.mjs). The other tests compare
+prepared seeks with direct integration and verify the vibration tap
+against the solver's internal state.
+
+The shipped `src/audio/physical.wasm` is ready to use. To rebuild it,
+use `sh tools/dsp.sh` with a Clang toolchain supporting C23 `#embed`,
+WebAssembly SIMD and `wasm-ld`. Set `WASM_CC` to the Clang executable
+when it is outside your PATH.

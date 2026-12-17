@@ -1,0 +1,1799 @@
+{
+  "micOffsetsDb": {
+    "near": 0.0207,
+    "stage": -0.98787,
+    "harp": -2.74297
+  },
+  "sampleRate": 48000,
+  "micOffsetDb": 0.0207,
+  "sets": {
+    "train": {
+      "n": 420,
+      "baseline": {
+        "cents": {
+          "median": 3.47712,
+          "mean": 6.92374,
+          "p90": 19.86603
+        },
+        "levelDb": {
+          "median": 2.71584,
+          "mean": 3.70002,
+          "p90": 8.11946
+        },
+        "brightnessOct": {
+          "median": 0.24697,
+          "mean": 0.37157,
+          "p90": 0.92589
+        },
+        "sustainDb": {
+          "median": 4.13756,
+          "mean": 4.59737,
+          "p90": 9.79434
+        },
+        "lateDb": {
+          "median": 4.67885,
+          "mean": 9.09709,
+          "p90": 26.01936
+        },
+        "spectrum": {
+          "median": 0.23841,
+          "mean": 0.24684,
+          "p90": 0.44583
+        }
+      },
+      "fit": {
+        "cents": {
+          "median": 1.6065,
+          "mean": 2.83848,
+          "p90": 6.84884
+        },
+        "levelDb": {
+          "median": 2.11308,
+          "mean": 2.44438,
+          "p90": 4.59449
+        },
+        "brightnessOct": {
+          "median": 0.15665,
+          "mean": 0.24042,
+          "p90": 0.57558
+        },
+        "sustainDb": {
+          "median": 2.23629,
+          "mean": 2.68138,
+          "p90": 4.73359
+        },
+        "lateDb": {
+          "median": 4.43688,
+          "mean": 8.26219,
+          "p90": 23.78609
+        },
+        "spectrum": {
+          "median": 0.23543,
+          "mean": 0.2335,
+          "p90": 0.39666
+        }
+      },
+      "near": {
+        "cents": {
+          "median": 1.50368,
+          "mean": 2.80097,
+          "p90": 7.50937
+        },
+        "levelDb": {
+          "median": 1.04448,
+          "mean": 1.21541,
+          "p90": 2.45345
+        },
+        "brightnessOct": {
+          "median": 0.07313,
+          "mean": 0.12959,
+          "p90": 0.29604
+        },
+        "sustainDb": {
+          "median": 1.55458,
+          "mean": 2.26178,
+          "p90": 5.21952
+        },
+        "lateDb": {
+          "median": 3.28493,
+          "mean": 7.51945,
+          "p90": 22.50653
+        },
+        "spectrum": {
+          "median": 0.13748,
+          "mean": 0.15253,
+          "p90": 0.27773
+        }
+      },
+      "micChange": {
+        "cents": {
+          "median": 0.29119,
+          "mean": 0.93589,
+          "p90": 2.59324
+        },
+        "levelDb": {
+          "median": 1.82241,
+          "mean": 2.07306,
+          "p90": 3.84923
+        },
+        "brightnessOct": {
+          "median": 0.11483,
+          "mean": 0.19403,
+          "p90": 0.51913
+        },
+        "sustainDb": {
+          "median": 1.62307,
+          "mean": 1.78828,
+          "p90": 3.30735
+        },
+        "lateDb": {
+          "median": 1.97657,
+          "mean": 2.0759,
+          "p90": 3.65317
+        },
+        "spectrum": {
+          "median": 0.20428,
+          "mean": 0.20455,
+          "p90": 0.38146
+        }
+      },
+      "baselineNear": {
+        "cents": {
+          "median": 3.19576,
+          "mean": 7.08281,
+          "p90": 19.48158
+        },
+        "levelDb": {
+          "median": 2.1118,
+          "mean": 3.17146,
+          "p90": 7.0638
+        },
+        "brightnessOct": {
+          "median": 0.1873,
+          "mean": 0.28544,
+          "p90": 0.67357
+        },
+        "sustainDb": {
+          "median": 4.33505,
+          "mean": 4.8368,
+          "p90": 9.09331
+        },
+        "lateDb": {
+          "median": 5.12789,
+          "mean": 9.26597,
+          "p90": 26.10513
+        },
+        "spectrum": {
+          "median": 0.23234,
+          "mean": 0.22911,
+          "p90": 0.3937
+        }
+      },
+      "stage": {
+        "cents": {
+          "median": 1.4675,
+          "mean": 2.73537,
+          "p90": 7.65261
+        },
+        "levelDb": {
+          "median": 1.52301,
+          "mean": 2.02402,
+          "p90": 4.25232
+        },
+        "brightnessOct": {
+          "median": 0.13517,
+          "mean": 0.18207,
+          "p90": 0.42038
+        },
+        "sustainDb": {
+          "median": 2.05577,
+          "mean": 2.77829,
+          "p90": 5.96856
+        },
+        "lateDb": {
+          "median": 4.0696,
+          "mean": 8.95726,
+          "p90": 27.81386
+        },
+        "spectrum": {
+          "median": 0.19276,
+          "mean": 0.2003,
+          "p90": 0.35407
+        }
+      },
+      "baselineStage": {
+        "cents": {
+          "median": 3.25063,
+          "mean": 6.9827,
+          "p90": 19.45407
+        },
+        "levelDb": {
+          "median": 2.15612,
+          "mean": 3.30063,
+          "p90": 8.61335
+        },
+        "brightnessOct": {
+          "median": 0.2429,
+          "mean": 0.33156,
+          "p90": 0.78814
+        },
+        "sustainDb": {
+          "median": 3.5213,
+          "mean": 4.76136,
+          "p90": 10.51272
+        },
+        "lateDb": {
+          "median": 4.83613,
+          "mean": 9.85455,
+          "p90": 30.85897
+        },
+        "spectrum": {
+          "median": 0.23687,
+          "mean": 0.24294,
+          "p90": 0.43363
+        }
+      },
+      "harp": {
+        "cents": {
+          "median": 1.50086,
+          "mean": 2.86144,
+          "p90": 7.90936
+        },
+        "levelDb": {
+          "median": 1.39483,
+          "mean": 1.68094,
+          "p90": 3.30786
+        },
+        "brightnessOct": {
+          "median": 0.07525,
+          "mean": 0.15202,
+          "p90": 0.33507
+        },
+        "sustainDb": {
+          "median": 1.61822,
+          "mean": 2.50548,
+          "p90": 4.75542
+        },
+        "lateDb": {
+          "median": 4.07277,
+          "mean": 7.89384,
+          "p90": 24.82536
+        },
+        "spectrum": {
+          "median": 0.13426,
+          "mean": 0.14899,
+          "p90": 0.23504
+        }
+      },
+      "baselineHarp": {
+        "cents": {
+          "median": 3.30213,
+          "mean": 7.05771,
+          "p90": 19.43822
+        },
+        "levelDb": {
+          "median": 2.64131,
+          "mean": 3.55721,
+          "p90": 7.98516
+        },
+        "brightnessOct": {
+          "median": 0.10397,
+          "mean": 0.2196,
+          "p90": 0.56372
+        },
+        "sustainDb": {
+          "median": 4.31435,
+          "mean": 4.91934,
+          "p90": 8.85038
+        },
+        "lateDb": {
+          "median": 4.63199,
+          "mean": 9.23384,
+          "p90": 26.21263
+        },
+        "spectrum": {
+          "median": 0.18264,
+          "mean": 0.21522,
+          "p90": 0.40986
+        }
+      }
+    },
+    "soft": {
+      "n": 30,
+      "baseline": {
+        "cents": {
+          "median": 3.36794,
+          "mean": 7.61537,
+          "p90": 20.27315
+        },
+        "levelDb": {
+          "median": 2.49945,
+          "mean": 3.42865,
+          "p90": 6.09667
+        },
+        "brightnessOct": {
+          "median": 0.23385,
+          "mean": 0.36337,
+          "p90": 0.85564
+        },
+        "sustainDb": {
+          "median": 3.80513,
+          "mean": 4.45858,
+          "p90": 9.92418
+        },
+        "lateDb": {
+          "median": 5.06911,
+          "mean": 9.0876,
+          "p90": 28.66205
+        },
+        "spectrum": {
+          "median": 0.22079,
+          "mean": 0.25135,
+          "p90": 0.47328
+        }
+      },
+      "fit": {
+        "cents": {
+          "median": 1.60069,
+          "mean": 3.35557,
+          "p90": 9.04113
+        },
+        "levelDb": {
+          "median": 2.80878,
+          "mean": 2.62445,
+          "p90": 4.36326
+        },
+        "brightnessOct": {
+          "median": 0.16938,
+          "mean": 0.26714,
+          "p90": 0.64972
+        },
+        "sustainDb": {
+          "median": 2.5484,
+          "mean": 2.80764,
+          "p90": 4.13827
+        },
+        "lateDb": {
+          "median": 5.37409,
+          "mean": 8.75431,
+          "p90": 22.07959
+        },
+        "spectrum": {
+          "median": 0.23749,
+          "mean": 0.24066,
+          "p90": 0.38836
+        }
+      },
+      "near": {
+        "cents": {
+          "median": 1.22338,
+          "mean": 2.86125,
+          "p90": 5.66219
+        },
+        "levelDb": {
+          "median": 0.87508,
+          "mean": 1.12108,
+          "p90": 2.46403
+        },
+        "brightnessOct": {
+          "median": 0.12572,
+          "mean": 0.13895,
+          "p90": 0.32458
+        },
+        "sustainDb": {
+          "median": 1.69077,
+          "mean": 2.18414,
+          "p90": 4.17728
+        },
+        "lateDb": {
+          "median": 4.16485,
+          "mean": 7.90904,
+          "p90": 19.53888
+        },
+        "spectrum": {
+          "median": 0.13542,
+          "mean": 0.15261,
+          "p90": 0.25129
+        }
+      },
+      "micChange": {
+        "cents": {
+          "median": 0.31049,
+          "mean": 1.2754,
+          "p90": 3.65748
+        },
+        "levelDb": {
+          "median": 2.00094,
+          "mean": 2.16686,
+          "p90": 3.72451
+        },
+        "brightnessOct": {
+          "median": 0.09504,
+          "mean": 0.19578,
+          "p90": 0.47208
+        },
+        "sustainDb": {
+          "median": 1.60385,
+          "mean": 1.687,
+          "p90": 2.82344
+        },
+        "lateDb": {
+          "median": 1.75895,
+          "mean": 2.00951,
+          "p90": 3.61676
+        },
+        "spectrum": {
+          "median": 0.20325,
+          "mean": 0.19868,
+          "p90": 0.34911
+        }
+      },
+      "baselineNear": {
+        "cents": {
+          "median": 3.05067,
+          "mean": 7.55892,
+          "p90": 18.18137
+        },
+        "levelDb": {
+          "median": 2.1528,
+          "mean": 2.91972,
+          "p90": 5.7494
+        },
+        "brightnessOct": {
+          "median": 0.16023,
+          "mean": 0.23867,
+          "p90": 0.58085
+        },
+        "sustainDb": {
+          "median": 3.55788,
+          "mean": 4.59413,
+          "p90": 8.9629
+        },
+        "lateDb": {
+          "median": 5.26493,
+          "mean": 9.25646,
+          "p90": 28.78572
+        },
+        "spectrum": {
+          "median": 0.21015,
+          "mean": 0.2174,
+          "p90": 0.42372
+        }
+      },
+      "stage": {
+        "cents": {
+          "median": 1.13995,
+          "mean": 2.58415,
+          "p90": 6.29306
+        },
+        "levelDb": {
+          "median": 1.62221,
+          "mean": 2.15938,
+          "p90": 4.01144
+        },
+        "brightnessOct": {
+          "median": 0.15945,
+          "mean": 0.18607,
+          "p90": 0.37509
+        },
+        "sustainDb": {
+          "median": 2.58318,
+          "mean": 2.71787,
+          "p90": 5.09735
+        },
+        "lateDb": {
+          "median": 4.73164,
+          "mean": 9.21421,
+          "p90": 22.6184
+        },
+        "spectrum": {
+          "median": 0.17994,
+          "mean": 0.19783,
+          "p90": 0.34854
+        }
+      },
+      "baselineStage": {
+        "cents": {
+          "median": 3.13702,
+          "mean": 7.29768,
+          "p90": 18.34201
+        },
+        "levelDb": {
+          "median": 1.93386,
+          "mean": 3.14153,
+          "p90": 6.9194
+        },
+        "brightnessOct": {
+          "median": 0.19486,
+          "mean": 0.2803,
+          "p90": 0.58783
+        },
+        "sustainDb": {
+          "median": 2.66209,
+          "mean": 4.3455,
+          "p90": 9.23691
+        },
+        "lateDb": {
+          "median": 4.81257,
+          "mean": 9.69745,
+          "p90": 33.99012
+        },
+        "spectrum": {
+          "median": 0.21858,
+          "mean": 0.23087,
+          "p90": 0.44039
+        }
+      },
+      "harp": {
+        "cents": {
+          "median": 1.15243,
+          "mean": 2.86228,
+          "p90": 5.74067
+        },
+        "levelDb": {
+          "median": 1.90825,
+          "mean": 2.02088,
+          "p90": 3.30179
+        },
+        "brightnessOct": {
+          "median": 0.05918,
+          "mean": 0.14313,
+          "p90": 0.27616
+        },
+        "sustainDb": {
+          "median": 1.53513,
+          "mean": 2.26145,
+          "p90": 4.07099
+        },
+        "lateDb": {
+          "median": 4.77422,
+          "mean": 7.99859,
+          "p90": 17.84491
+        },
+        "spectrum": {
+          "median": 0.11426,
+          "mean": 0.14097,
+          "p90": 0.19689
+        }
+      },
+      "baselineHarp": {
+        "cents": {
+          "median": 3.20105,
+          "mean": 7.61832,
+          "p90": 19.84616
+        },
+        "levelDb": {
+          "median": 2.53924,
+          "mean": 3.58807,
+          "p90": 7.30302
+        },
+        "brightnessOct": {
+          "median": 0.097,
+          "mean": 0.163,
+          "p90": 0.20718
+        },
+        "sustainDb": {
+          "median": 3.57484,
+          "mean": 4.5874,
+          "p90": 8.24187
+        },
+        "lateDb": {
+          "median": 5.53732,
+          "mean": 9.09963,
+          "p90": 28.2765
+        },
+        "spectrum": {
+          "median": 0.13271,
+          "mean": 0.19194,
+          "p90": 0.38439
+        }
+      }
+    },
+    "strong": {
+      "n": 30,
+      "baseline": {
+        "cents": {
+          "median": 3.51791,
+          "mean": 6.75222,
+          "p90": 19.36574
+        },
+        "levelDb": {
+          "median": 2.42641,
+          "mean": 3.18543,
+          "p90": 6.61348
+        },
+        "brightnessOct": {
+          "median": 0.22086,
+          "mean": 0.38363,
+          "p90": 0.97489
+        },
+        "sustainDb": {
+          "median": 4.35824,
+          "mean": 4.56219,
+          "p90": 8.34477
+        },
+        "lateDb": {
+          "median": 4.51755,
+          "mean": 8.19362,
+          "p90": 17.63118
+        },
+        "spectrum": {
+          "median": 0.23382,
+          "mean": 0.23903,
+          "p90": 0.43169
+        }
+      },
+      "fit": {
+        "cents": {
+          "median": 1.67649,
+          "mean": 2.89763,
+          "p90": 6.46104
+        },
+        "levelDb": {
+          "median": 1.93057,
+          "mean": 2.33031,
+          "p90": 4.4306
+        },
+        "brightnessOct": {
+          "median": 0.1478,
+          "mean": 0.2147,
+          "p90": 0.42768
+        },
+        "sustainDb": {
+          "median": 1.76519,
+          "mean": 2.16023,
+          "p90": 4.31732
+        },
+        "lateDb": {
+          "median": 4.21046,
+          "mean": 7.05277,
+          "p90": 18.43735
+        },
+        "spectrum": {
+          "median": 0.24077,
+          "mean": 0.22074,
+          "p90": 0.35695
+        }
+      },
+      "near": {
+        "cents": {
+          "median": 1.81142,
+          "mean": 3.35277,
+          "p90": 8.53562
+        },
+        "levelDb": {
+          "median": 1.07821,
+          "mean": 1.16878,
+          "p90": 2.18645
+        },
+        "brightnessOct": {
+          "median": 0.07457,
+          "mean": 0.1075,
+          "p90": 0.22743
+        },
+        "sustainDb": {
+          "median": 1.46321,
+          "mean": 1.89791,
+          "p90": 4.25918
+        },
+        "lateDb": {
+          "median": 2.85287,
+          "mean": 6.35046,
+          "p90": 19.84038
+        },
+        "spectrum": {
+          "median": 0.13953,
+          "mean": 0.14204,
+          "p90": 0.19499
+        }
+      },
+      "micChange": {
+        "cents": {
+          "median": 0.28875,
+          "mean": 1.00556,
+          "p90": 2.35355
+        },
+        "levelDb": {
+          "median": 1.66932,
+          "mean": 2.04583,
+          "p90": 3.71934
+        },
+        "brightnessOct": {
+          "median": 0.12122,
+          "mean": 0.19705,
+          "p90": 0.45259
+        },
+        "sustainDb": {
+          "median": 1.78618,
+          "mean": 1.69569,
+          "p90": 2.71503
+        },
+        "lateDb": {
+          "median": 1.99054,
+          "mean": 2.05714,
+          "p90": 3.35317
+        },
+        "spectrum": {
+          "median": 0.21401,
+          "mean": 0.20416,
+          "p90": 0.35152
+        }
+      },
+      "baselineNear": {
+        "cents": {
+          "median": 3.07237,
+          "mean": 7.20642,
+          "p90": 19.0402
+        },
+        "levelDb": {
+          "median": 2.07622,
+          "mean": 2.7101,
+          "p90": 6.39357
+        },
+        "brightnessOct": {
+          "median": 0.2057,
+          "mean": 0.30825,
+          "p90": 0.68831
+        },
+        "sustainDb": {
+          "median": 4.60965,
+          "mean": 4.84174,
+          "p90": 8.50973
+        },
+        "lateDb": {
+          "median": 4.80768,
+          "mean": 8.46644,
+          "p90": 19.06911
+        },
+        "spectrum": {
+          "median": 0.23575,
+          "mean": 0.23188,
+          "p90": 0.37552
+        }
+      },
+      "stage": {
+        "cents": {
+          "median": 1.9042,
+          "mean": 2.99517,
+          "p90": 6.47808
+        },
+        "levelDb": {
+          "median": 1.25307,
+          "mean": 1.9185,
+          "p90": 4.13411
+        },
+        "brightnessOct": {
+          "median": 0.12787,
+          "mean": 0.18372,
+          "p90": 0.37859
+        },
+        "sustainDb": {
+          "median": 2.08357,
+          "mean": 2.49274,
+          "p90": 5.3129
+        },
+        "lateDb": {
+          "median": 3.53834,
+          "mean": 7.71387,
+          "p90": 23.07965
+        },
+        "spectrum": {
+          "median": 0.18176,
+          "mean": 0.19577,
+          "p90": 0.35979
+        }
+      },
+      "baselineStage": {
+        "cents": {
+          "median": 3.07236,
+          "mean": 6.69828,
+          "p90": 19.15478
+        },
+        "levelDb": {
+          "median": 1.54044,
+          "mean": 2.75805,
+          "p90": 7.61647
+        },
+        "brightnessOct": {
+          "median": 0.30859,
+          "mean": 0.3741,
+          "p90": 0.95139
+        },
+        "sustainDb": {
+          "median": 3.68339,
+          "mean": 4.84965,
+          "p90": 10.38126
+        },
+        "lateDb": {
+          "median": 5.21102,
+          "mean": 8.89475,
+          "p90": 22.48311
+        },
+        "spectrum": {
+          "median": 0.23994,
+          "mean": 0.24713,
+          "p90": 0.43829
+        }
+      },
+      "harp": {
+        "cents": {
+          "median": 2.03513,
+          "mean": 3.17203,
+          "p90": 5.93973
+        },
+        "levelDb": {
+          "median": 1.62515,
+          "mean": 1.82454,
+          "p90": 3.74014
+        },
+        "brightnessOct": {
+          "median": 0.08624,
+          "mean": 0.1406,
+          "p90": 0.34979
+        },
+        "sustainDb": {
+          "median": 1.36185,
+          "mean": 2.14383,
+          "p90": 4.0768
+        },
+        "lateDb": {
+          "median": 3.66334,
+          "mean": 6.92082,
+          "p90": 19.80062
+        },
+        "spectrum": {
+          "median": 0.14259,
+          "mean": 0.14375,
+          "p90": 0.21392
+        }
+      },
+      "baselineHarp": {
+        "cents": {
+          "median": 3.20581,
+          "mean": 7.02587,
+          "p90": 18.99126
+        },
+        "levelDb": {
+          "median": 3.0288,
+          "mean": 3.14528,
+          "p90": 6.69433
+        },
+        "brightnessOct": {
+          "median": 0.12965,
+          "mean": 0.23334,
+          "p90": 0.55475
+        },
+        "sustainDb": {
+          "median": 4.62094,
+          "mean": 4.94056,
+          "p90": 7.97514
+        },
+        "lateDb": {
+          "median": 4.46852,
+          "mean": 8.42279,
+          "p90": 18.67974
+        },
+        "spectrum": {
+          "median": 0.19089,
+          "mean": 0.2257,
+          "p90": 0.40112
+        }
+      }
+    },
+    "combined": {
+      "n": 60,
+      "baseline": {
+        "cents": {
+          "median": 3.38026,
+          "mean": 7.1838,
+          "p90": 19.53467
+        },
+        "levelDb": {
+          "median": 2.49945,
+          "mean": 3.30704,
+          "p90": 6.51229
+        },
+        "brightnessOct": {
+          "median": 0.23376,
+          "mean": 0.3735,
+          "p90": 0.89892
+        },
+        "sustainDb": {
+          "median": 4.03933,
+          "mean": 4.51039,
+          "p90": 9.90226
+        },
+        "lateDb": {
+          "median": 4.68963,
+          "mean": 8.64061,
+          "p90": 23.84603
+        },
+        "spectrum": {
+          "median": 0.22302,
+          "mean": 0.24519,
+          "p90": 0.4516
+        }
+      },
+      "fit": {
+        "cents": {
+          "median": 1.67649,
+          "mean": 3.1266,
+          "p90": 8.93421
+        },
+        "levelDb": {
+          "median": 2.59534,
+          "mean": 2.47738,
+          "p90": 4.4306
+        },
+        "brightnessOct": {
+          "median": 0.16259,
+          "mean": 0.24092,
+          "p90": 0.55022
+        },
+        "sustainDb": {
+          "median": 2.07432,
+          "mean": 2.48393,
+          "p90": 4.29285
+        },
+        "lateDb": {
+          "median": 4.8902,
+          "mean": 7.90354,
+          "p90": 22.07959
+        },
+        "spectrum": {
+          "median": 0.24077,
+          "mean": 0.2307,
+          "p90": 0.38174
+        }
+      },
+      "near": {
+        "cents": {
+          "median": 1.31333,
+          "mean": 3.10701,
+          "p90": 7.51808
+        },
+        "levelDb": {
+          "median": 1.02978,
+          "mean": 1.14493,
+          "p90": 2.37854
+        },
+        "brightnessOct": {
+          "median": 0.10402,
+          "mean": 0.12322,
+          "p90": 0.24526
+        },
+        "sustainDb": {
+          "median": 1.56643,
+          "mean": 2.04103,
+          "p90": 4.25918
+        },
+        "lateDb": {
+          "median": 3.4271,
+          "mean": 7.12975,
+          "p90": 19.84038
+        },
+        "spectrum": {
+          "median": 0.13611,
+          "mean": 0.14732,
+          "p90": 0.22706
+        }
+      },
+      "micChange": {
+        "cents": {
+          "median": 0.29862,
+          "mean": 1.14048,
+          "p90": 3.42616
+        },
+        "levelDb": {
+          "median": 1.83235,
+          "mean": 2.10635,
+          "p90": 3.72451
+        },
+        "brightnessOct": {
+          "median": 0.11135,
+          "mean": 0.19641,
+          "p90": 0.47208
+        },
+        "sustainDb": {
+          "median": 1.63653,
+          "mean": 1.69134,
+          "p90": 2.79049
+        },
+        "lateDb": {
+          "median": 1.88062,
+          "mean": 2.03333,
+          "p90": 3.61676
+        },
+        "spectrum": {
+          "median": 0.20906,
+          "mean": 0.20142,
+          "p90": 0.35152
+        }
+      },
+      "baselineNear": {
+        "cents": {
+          "median": 3.05067,
+          "mean": 7.38267,
+          "p90": 19.0402
+        },
+        "levelDb": {
+          "median": 2.1528,
+          "mean": 2.81491,
+          "p90": 6.34253
+        },
+        "brightnessOct": {
+          "median": 0.17193,
+          "mean": 0.27346,
+          "p90": 0.6356
+        },
+        "sustainDb": {
+          "median": 4.22951,
+          "mean": 4.71794,
+          "p90": 8.86392
+        },
+        "lateDb": {
+          "median": 5.00921,
+          "mean": 8.86145,
+          "p90": 22.02635
+        },
+        "spectrum": {
+          "median": 0.23229,
+          "mean": 0.22464,
+          "p90": 0.39332
+        }
+      },
+      "stage": {
+        "cents": {
+          "median": 1.41486,
+          "mean": 2.78966,
+          "p90": 6.35883
+        },
+        "levelDb": {
+          "median": 1.45877,
+          "mean": 2.03894,
+          "p90": 4.13411
+        },
+        "brightnessOct": {
+          "median": 0.13805,
+          "mean": 0.18489,
+          "p90": 0.37509
+        },
+        "sustainDb": {
+          "median": 2.32734,
+          "mean": 2.60531,
+          "p90": 5.30224
+        },
+        "lateDb": {
+          "median": 4.5127,
+          "mean": 8.46404,
+          "p90": 23.07965
+        },
+        "spectrum": {
+          "median": 0.17994,
+          "mean": 0.1968,
+          "p90": 0.35979
+        }
+      },
+      "baselineStage": {
+        "cents": {
+          "median": 3.08758,
+          "mean": 6.99798,
+          "p90": 19.15478
+        },
+        "levelDb": {
+          "median": 1.7632,
+          "mean": 2.94979,
+          "p90": 7.11521
+        },
+        "brightnessOct": {
+          "median": 0.24116,
+          "mean": 0.3272,
+          "p90": 0.69965
+        },
+        "sustainDb": {
+          "median": 3.39483,
+          "mean": 4.59758,
+          "p90": 9.91628
+        },
+        "lateDb": {
+          "median": 4.98597,
+          "mean": 9.2961,
+          "p90": 28.01691
+        },
+        "spectrum": {
+          "median": 0.23128,
+          "mean": 0.239,
+          "p90": 0.43829
+        }
+      },
+      "harp": {
+        "cents": {
+          "median": 1.28227,
+          "mean": 3.01715,
+          "p90": 5.93973
+        },
+        "levelDb": {
+          "median": 1.79581,
+          "mean": 1.92271,
+          "p90": 3.72072
+        },
+        "brightnessOct": {
+          "median": 0.06342,
+          "mean": 0.14187,
+          "p90": 0.30863
+        },
+        "sustainDb": {
+          "median": 1.49211,
+          "mean": 2.20264,
+          "p90": 4.0768
+        },
+        "lateDb": {
+          "median": 4.12431,
+          "mean": 7.4597,
+          "p90": 19.5192
+        },
+        "spectrum": {
+          "median": 0.13994,
+          "mean": 0.14236,
+          "p90": 0.21191
+        }
+      },
+      "baselineHarp": {
+        "cents": {
+          "median": 3.20581,
+          "mean": 7.3221,
+          "p90": 19.18592
+        },
+        "levelDb": {
+          "median": 3.00324,
+          "mean": 3.36668,
+          "p90": 7.30302
+        },
+        "brightnessOct": {
+          "median": 0.1076,
+          "mean": 0.19817,
+          "p90": 0.52621
+        },
+        "sustainDb": {
+          "median": 4.46091,
+          "mean": 4.76398,
+          "p90": 8.11331
+        },
+        "lateDb": {
+          "median": 4.71662,
+          "mean": 8.76121,
+          "p90": 22.68809
+        },
+        "spectrum": {
+          "median": 0.16603,
+          "mean": 0.20882,
+          "p90": 0.40112
+        }
+      }
+    },
+    "all": {
+      "n": 480,
+      "baseline": {
+        "cents": {
+          "median": 3.47489,
+          "mean": 6.95624,
+          "p90": 19.86603
+        },
+        "levelDb": {
+          "median": 2.68541,
+          "mean": 3.6509,
+          "p90": 8.02112
+        },
+        "brightnessOct": {
+          "median": 0.24092,
+          "mean": 0.37181,
+          "p90": 0.92589
+        },
+        "sustainDb": {
+          "median": 4.13285,
+          "mean": 4.5865,
+          "p90": 9.80562
+        },
+        "lateDb": {
+          "median": 4.67885,
+          "mean": 9.04003,
+          "p90": 26.01936
+        },
+        "spectrum": {
+          "median": 0.23785,
+          "mean": 0.24663,
+          "p90": 0.44745
+        }
+      },
+      "fit": {
+        "cents": {
+          "median": 1.61162,
+          "mean": 2.8745,
+          "p90": 7.45194
+        },
+        "levelDb": {
+          "median": 2.15686,
+          "mean": 2.44851,
+          "p90": 4.59449
+        },
+        "brightnessOct": {
+          "median": 0.15854,
+          "mean": 0.24048,
+          "p90": 0.57558
+        },
+        "sustainDb": {
+          "median": 2.21022,
+          "mean": 2.6567,
+          "p90": 4.64264
+        },
+        "lateDb": {
+          "median": 4.45024,
+          "mean": 8.21736,
+          "p90": 23.78609
+        },
+        "spectrum": {
+          "median": 0.23607,
+          "mean": 0.23315,
+          "p90": 0.39347
+        }
+      },
+      "near": {
+        "cents": {
+          "median": 1.50138,
+          "mean": 2.83923,
+          "p90": 7.50937
+        },
+        "levelDb": {
+          "median": 1.04448,
+          "mean": 1.2066,
+          "p90": 2.44382
+        },
+        "brightnessOct": {
+          "median": 0.07605,
+          "mean": 0.12879,
+          "p90": 0.29377
+        },
+        "sustainDb": {
+          "median": 1.55458,
+          "mean": 2.23418,
+          "p90": 5.1889
+        },
+        "lateDb": {
+          "median": 3.28493,
+          "mean": 7.47073,
+          "p90": 22.50653
+        },
+        "spectrum": {
+          "median": 0.13737,
+          "mean": 0.15188,
+          "p90": 0.26857
+        }
+      },
+      "micChange": {
+        "cents": {
+          "median": 0.29155,
+          "mean": 0.96146,
+          "p90": 2.73367
+        },
+        "levelDb": {
+          "median": 1.82241,
+          "mean": 2.07722,
+          "p90": 3.846
+        },
+        "brightnessOct": {
+          "median": 0.11442,
+          "mean": 0.19433,
+          "p90": 0.4979
+        },
+        "sustainDb": {
+          "median": 1.62371,
+          "mean": 1.77616,
+          "p90": 3.29486
+        },
+        "lateDb": {
+          "median": 1.97323,
+          "mean": 2.07058,
+          "p90": 3.65317
+        },
+        "spectrum": {
+          "median": 0.20514,
+          "mean": 0.20416,
+          "p90": 0.38146
+        }
+      },
+      "baselineNear": {
+        "cents": {
+          "median": 3.18274,
+          "mean": 7.12029,
+          "p90": 19.39753
+        },
+        "levelDb": {
+          "median": 2.1228,
+          "mean": 3.12689,
+          "p90": 7.02386
+        },
+        "brightnessOct": {
+          "median": 0.18617,
+          "mean": 0.28395,
+          "p90": 0.67357
+        },
+        "sustainDb": {
+          "median": 4.33505,
+          "mean": 4.82195,
+          "p90": 9.09331
+        },
+        "lateDb": {
+          "median": 5.06261,
+          "mean": 9.2154,
+          "p90": 26.10513
+        },
+        "spectrum": {
+          "median": 0.23234,
+          "mean": 0.22855,
+          "p90": 0.3937
+        }
+      },
+      "stage": {
+        "cents": {
+          "median": 1.4675,
+          "mean": 2.74216,
+          "p90": 7.07207
+        },
+        "levelDb": {
+          "median": 1.52054,
+          "mean": 2.02588,
+          "p90": 4.25232
+        },
+        "brightnessOct": {
+          "median": 0.13549,
+          "mean": 0.18243,
+          "p90": 0.41865
+        },
+        "sustainDb": {
+          "median": 2.09168,
+          "mean": 2.75667,
+          "p90": 5.90665
+        },
+        "lateDb": {
+          "median": 4.11905,
+          "mean": 8.89561,
+          "p90": 27.81069
+        },
+        "spectrum": {
+          "median": 0.19174,
+          "mean": 0.19986,
+          "p90": 0.35731
+        }
+      },
+      "baselineStage": {
+        "cents": {
+          "median": 3.24244,
+          "mean": 6.98461,
+          "p90": 19.37107
+        },
+        "levelDb": {
+          "median": 2.09918,
+          "mean": 3.25678,
+          "p90": 8.52728
+        },
+        "brightnessOct": {
+          "median": 0.2429,
+          "mean": 0.33101,
+          "p90": 0.78814
+        },
+        "sustainDb": {
+          "median": 3.51328,
+          "mean": 4.74088,
+          "p90": 10.44425
+        },
+        "lateDb": {
+          "median": 4.84652,
+          "mean": 9.78475,
+          "p90": 30.85897
+        },
+        "spectrum": {
+          "median": 0.23687,
+          "mean": 0.24245,
+          "p90": 0.43584
+        }
+      },
+      "harp": {
+        "cents": {
+          "median": 1.49406,
+          "mean": 2.8809,
+          "p90": 7.90936
+        },
+        "levelDb": {
+          "median": 1.45319,
+          "mean": 1.71116,
+          "p90": 3.40076
+        },
+        "brightnessOct": {
+          "median": 0.07465,
+          "mean": 0.15076,
+          "p90": 0.33177
+        },
+        "sustainDb": {
+          "median": 1.59928,
+          "mean": 2.46763,
+          "p90": 4.67108
+        },
+        "lateDb": {
+          "median": 4.09278,
+          "mean": 7.83957,
+          "p90": 24.82536
+        },
+        "spectrum": {
+          "median": 0.13441,
+          "mean": 0.14816,
+          "p90": 0.2329
+        }
+      },
+      "baselineHarp": {
+        "cents": {
+          "median": 3.29396,
+          "mean": 7.09076,
+          "p90": 19.43822
+        },
+        "levelDb": {
+          "median": 2.67022,
+          "mean": 3.53339,
+          "p90": 7.81025
+        },
+        "brightnessOct": {
+          "median": 0.1048,
+          "mean": 0.21692,
+          "p90": 0.55329
+        },
+        "sustainDb": {
+          "median": 4.34062,
+          "mean": 4.89992,
+          "p90": 8.85038
+        },
+        "lateDb": {
+          "median": 4.63199,
+          "mean": 9.17476,
+          "p90": 26.21263
+        },
+        "spectrum": {
+          "median": 0.18031,
+          "mean": 0.21442,
+          "p90": 0.40986
+        }
+      }
+    }
+  },
+  "profile": "V4",
+  "baseline": "Unfitted V4 mechanics",
+  "mix": 0,
+  "mechanical": 0.26,
+  "reservedLayers": [
+    5,
+    12
+  ],
+  "offsetFitCount": 322,
+  "registers": {
+    "21-40": {
+      "n": 14,
+      "fit": {
+        "cents": {
+          "median": 0.75298,
+          "mean": 0.80162,
+          "p90": 1.51445
+        },
+        "levelDb": {
+          "median": 0.64891,
+          "mean": 1.27185,
+          "p90": 2.89902
+        },
+        "brightnessOct": {
+          "median": 0.39721,
+          "mean": 0.41283,
+          "p90": 0.58967
+        },
+        "sustainDb": {
+          "median": 1.31216,
+          "mean": 1.37177,
+          "p90": 1.97308
+        },
+        "lateDb": {
+          "median": 2.60706,
+          "mean": 2.33509,
+          "p90": 3.72364
+        },
+        "spectrum": {
+          "median": 0.33464,
+          "mean": 0.32773,
+          "p90": 0.38545
+        }
+      }
+    },
+    "41-64": {
+      "n": 16,
+      "fit": {
+        "cents": {
+          "median": 1.68491,
+          "mean": 1.66897,
+          "p90": 3.20511
+        },
+        "levelDb": {
+          "median": 3.27077,
+          "mean": 2.9978,
+          "p90": 4.31044
+        },
+        "brightnessOct": {
+          "median": 0.21733,
+          "mean": 0.28364,
+          "p90": 0.60968
+        },
+        "sustainDb": {
+          "median": 2.62966,
+          "mean": 2.48924,
+          "p90": 3.72109
+        },
+        "lateDb": {
+          "median": 4.13812,
+          "mean": 4.46084,
+          "p90": 7.67685
+        },
+        "spectrum": {
+          "median": 0.2429,
+          "mean": 0.23063,
+          "p90": 0.30146
+        }
+      }
+    },
+    "65-89": {
+      "n": 16,
+      "fit": {
+        "cents": {
+          "median": 2.33089,
+          "mean": 2.86274,
+          "p90": 5.15656
+        },
+        "levelDb": {
+          "median": 2.59534,
+          "mean": 3.07439,
+          "p90": 6.6963
+        },
+        "brightnessOct": {
+          "median": 0.0594,
+          "mean": 0.13344,
+          "p90": 0.31834
+        },
+        "sustainDb": {
+          "median": 2.78594,
+          "mean": 2.56696,
+          "p90": 3.98123
+        },
+        "lateDb": {
+          "median": 5.37409,
+          "mean": 5.77677,
+          "p90": 8.682
+        },
+        "spectrum": {
+          "median": 0.09941,
+          "mean": 0.17193,
+          "p90": 0.41053
+        }
+      }
+    },
+    "90-108": {
+      "n": 14,
+      "fit": {
+        "cents": {
+          "median": 6.0365,
+          "mean": 7.41901,
+          "p90": 16.59286
+        },
+        "levelDb": {
+          "median": 2.28723,
+          "mean": 2.40585,
+          "p90": 4.43324
+        },
+        "brightnessOct": {
+          "median": 0.04145,
+          "mean": 0.14302,
+          "p90": 0.19536
+        },
+        "sustainDb": {
+          "median": 2.53883,
+          "mean": 3.49514,
+          "p90": 6.11667
+        },
+        "lateDb": {
+          "median": 19.66552,
+          "mean": 19.8371,
+          "p90": 30.77912
+        },
+        "spectrum": {
+          "median": 0.19478,
+          "mean": 0.2009,
+          "p90": 0.28858
+        }
+      }
+    }
+  },
+  "trends": [
+    {
+      "midi": 21,
+      "reference": -28.68,
+      "baseline": -48.42,
+      "model": -27.62
+    },
+    {
+      "midi": 24,
+      "reference": -19.64,
+      "baseline": -39.57,
+      "model": -18.53
+    },
+    {
+      "midi": 27,
+      "reference": -15.0,
+      "baseline": -31.78,
+      "model": -15.38
+    },
+    {
+      "midi": 30,
+      "reference": -13.74,
+      "baseline": -26.19,
+      "model": -13.09
+    },
+    {
+      "midi": 33,
+      "reference": -7.43,
+      "baseline": -20.14,
+      "model": -7.09
+    },
+    {
+      "midi": 36,
+      "reference": -7.11,
+      "baseline": -15.76,
+      "model": -6.51
+    },
+    {
+      "midi": 39,
+      "reference": -4.74,
+      "baseline": -10.95,
+      "model": -5.8
+    },
+    {
+      "midi": 42,
+      "reference": -6.73,
+      "baseline": -8.32,
+      "model": -5.84
+    },
+    {
+      "midi": 45,
+      "reference": -3.56,
+      "baseline": -6.25,
+      "model": -3.55
+    },
+    {
+      "midi": 48,
+      "reference": -2.48,
+      "baseline": -4.16,
+      "model": -2.32
+    },
+    {
+      "midi": 51,
+      "reference": -4.17,
+      "baseline": -0.71,
+      "model": -0.88
+    },
+    {
+      "midi": 54,
+      "reference": -2.92,
+      "baseline": 0.53,
+      "model": -0.47
+    },
+    {
+      "midi": 57,
+      "reference": -0.97,
+      "baseline": -0.08,
+      "model": -1.18
+    },
+    {
+      "midi": 60,
+      "reference": -3.55,
+      "baseline": 0.22,
+      "model": -0.66
+    },
+    {
+      "midi": 63,
+      "reference": -3.52,
+      "baseline": 0.73,
+      "model": -0.68
+    },
+    {
+      "midi": 66,
+      "reference": -0.0,
+      "baseline": -0.56,
+      "model": -1.42
+    },
+    {
+      "midi": 69,
+      "reference": 0.05,
+      "baseline": 0.04,
+      "model": -0.25
+    },
+    {
+      "midi": 72,
+      "reference": -1.5,
+      "baseline": -0.36,
+      "model": 0.65
+    },
+    {
+      "midi": 75,
+      "reference": 0.3,
+      "baseline": 2.83,
+      "model": 2.87
+    },
+    {
+      "midi": 78,
+      "reference": 0.23,
+      "baseline": 2.41,
+      "model": 2.26
+    },
+    {
+      "midi": 81,
+      "reference": 3.04,
+      "baseline": 4.08,
+      "model": 4.82
+    },
+    {
+      "midi": 84,
+      "reference": 0.59,
+      "baseline": 2.43,
+      "model": 4.64
+    },
+    {
+      "midi": 87,
+      "reference": 0.4,
+      "baseline": 5.27,
+      "model": 6.23
+    },
+    {
+      "midi": 90,
+      "reference": 6.68,
+      "baseline": 5.07,
+      "model": 5.58
+    },
+    {
+      "midi": 93,
+      "reference": 6.28,
+      "baseline": 6.48,
+      "model": 6.28
+    },
+    {
+      "midi": 96,
+      "reference": 4.8,
+      "baseline": 11.73,
+      "model": 10.87
+    },
+    {
+      "midi": 99,
+      "reference": 9.58,
+      "baseline": 8.6,
+      "model": 17.21
+    },
+    {
+      "midi": 102,
+      "reference": 36.66,
+      "baseline": 13.98,
+      "model": 23.85
+    },
+    {
+      "midi": 105,
+      "reference": 29.23,
+      "baseline": 16.19,
+      "model": 34.68
+    },
+    {
+      "midi": 108,
+      "reference": 49.76,
+      "baseline": 24.12,
+      "model": 41.77
+    }
+  ]
+}
