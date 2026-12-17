@@ -51,6 +51,32 @@ attack with **Slow replay**. Its two colors also reveal the direction.
 
 [![The live envelope view of the soundboard beside the concert grand](images/live.jpg)](https://open-grand.zhuou557737.chatgpt.site/?piece=bach&t=151&vibrations=1)
 
+### Make a still
+
+With the [development setup](../CONTRIBUTING.md) and Chrome installed,
+run the commands below in the repository root. The times refer to the
+whole performances. In particular, Bach’s clock includes the prelude.
+
+```sh
+npm run scores
+node tools/film/snapshot.mjs bach 170.334875
+node tools/film/snapshot.mjs bach 170.671250
+node tools/film/snapshot.mjs debussy 11.403500
+```
+
+The [snapshot tool](../tools/film/snapshot.mjs) writes a 2400 × 3072
+portrait, a transparent version and a 3600 × 2460 transparent landscape
+to `outputs/board/`. Replace the piece and time to explore another
+attack. The [sampler](../tools/film/plate-samples.mjs) runs the score
+from the beginning to preserve the phases of earlier notes. It rounds
+the requested time to the nearest 1/8000 second.
+
+For the first C5 picture the SHA-256 of the 7,632 displacement magnitudes
+as little-endian Float32 values is
+`0cd01993b23f9f19a262694a5f287ad3491dc23a088854e43011023df68b4be8`.
+The checksum covers the raw magnitudes, so comparisons are independent
+of palette, anti-aliasing and PNG compression.
+
 ## From the spruce panel to the grid
 
 The [geometry extractor](../tools/board/extract.mjs) reads the outline,

@@ -54,7 +54,9 @@ selected attacks, it blends in a short hold of the instantaneous
 displacement magnitude from that same passage. This lets the viewer see
 the nodal lines between moving regions of wood. The [map](../tools/film/board.mjs)
 uses a common scale over the board, with a separate peak for each held
-exposure. The colors show relative motion across the wood.
+exposure. A 26 ms rise time softens sudden increases in display brightness
+after a rest. All points share the same gain, so the nodal lines stay in
+place.
 
 ## Render your own version
 
