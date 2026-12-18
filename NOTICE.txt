@@ -101,6 +101,10 @@ the source files in pako/lib/zlib carry the following notice.
 //   misrepresented as being the original software.
 // 3. This notice may not be removed or altered from any source distribution.
 
+Ko-fi cup, Simple Icons v14 (CC0)
+https://cdn.jsdelivr.net/npm/simple-icons@v14/icons/kofi.svg
+The Ko-fi mark links to the creator’s support page.
+
 GitHub mark, Primer Octicons (mark-github-24)
 https://github.com/primer/octicons
 The mark links to the source repository and belongs to GitHub.

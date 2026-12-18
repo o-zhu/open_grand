@@ -391,12 +391,12 @@ body[data-seeking=true] #play{position:relative}
 body[data-seeking=true] #play::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:2px solid transparent;border-top-color:var(--gold);animation:preparing 1s linear infinite}
 @keyframes preparing{to{transform:rotate(360deg)}}
 
-/* Keep the public source link on the same row as Sound at every scale. */
+/* Keep the source and support links on the same row as Sound at every scale. */
 #brand em{font-weight:400;color:var(--gold)}
-#github{color:white;width:40px;height:40px;display:grid;place-items:center;border-radius:50%}
-#github:hover,#github:focus-visible{background:#ffffff17}
+#github,#kofi{color:white;width:40px;height:40px;display:grid;place-items:center;border-radius:50%}
+:is(#github,#kofi):is(:hover,:focus-visible){background:#ffffff17}
 header .right{gap:clamp(8px,1.42vw,30px)}
-@media(max-width:970px){
+@media(max-width:1020px){
   #sound span{display:none}
   #brand{gap:.38em}
 }
@@ -410,26 +410,32 @@ header .right{gap:clamp(8px,1.42vw,30px)}
   #brand img{width:1.55em}
   #sound span{display:inline}
 }
-@media(max-width:407px){
+@media(max-width:443px){
   #sound span{display:none}
 }
-@media(max-width:345px){
+@media(max-width:382px){
   #brand{font-size:1.36rem}
   #brand img{width:1.27em}
   header .right{gap:1px}
 }
 @media(max-height:580px) and (orientation:landscape){
-  @media(max-width:697px){
+  @media(max-width:739px){
     #brand{font-size:0}
     #brand img{width:2rem}
     nav{position:static;transform:none;gap:2.2vw}
   }
-  @media(max-width:525px){
+  @media(max-width:565px){
     #brand{display:none}
     header{padding:0 9px;gap:4px}
     header .right{gap:1px}
-    header .right button,#github{width:32px;min-width:32px}
+    header .right button,#github,#kofi{width:32px;min-width:32px}
     nav{gap:1.6vw}
   }
-  @media(max-width:355px){nav button{font-size:.77rem}nav{gap:4px}}
+  @media(max-width:355px){
+    header{padding:0 4px}
+    header .right button,#github,#kofi{width:28px;min-width:28px}
+    nav button{font-size:.72rem}
+    nav{gap:4px}
+  }
 }
+@media(max-width:337px) and (orientation:portrait){#brand img{display:none}}
