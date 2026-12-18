@@ -72,6 +72,10 @@ The offline file can take a while to open. For development, the local server loa
 | [Validation](docs/validation.md) · [Calibration data](docs/calibration.json) | Numerical checks and the comparison with recorded notes and chords |
 | [Making the launch film](docs/film.md) | Render the same moving instrument from the score clock |
 
+## Support Open Grand
+
+Open Grand is free to play. If you’ve enjoyed it, you can [leave Oliver Zhu a one-time tip on Ko-fi](https://ko-fi.com/oliverzhu).
+
 ## Credits and license
 
 Open Grand grew out of three days of work across several chats. GPT-6.3 Astra in Persistent mode built most of the instrument. Human direction, visual review and repeated listening comparisons shaped the geometry, tone and performances.
