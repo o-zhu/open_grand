@@ -16,6 +16,11 @@ Click the title to choose Debussy, Bach, Chopin, Mendelssohn or *Vesper Bells*, 
 
 **Import MIDI** accepts standard MIDI, MusicXML and compressed MXL. You can also drop a file onto the piano. **Export FLAC** saves one complete performance at 24-bit, 48 kHz stereo. Files are processed locally. **Sound** also has live MIDI input and stereo WAV export.
 
+With a MIDI keyboard connected to either Lune II engine, **Sound → MIDI touch**
+offers **Balanced** (default), **Gentle** for a lighter response, **Linear**
+for the incoming velocities and **Original · bypass** for the original sound
+and velocities. This setting affects only notes played on that controller.
+
 | Control | What it does |
 | --- | --- |
 | Drag · scroll or pinch · right-drag | Orbit · zoom · pan |

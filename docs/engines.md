@@ -30,6 +30,23 @@ live gesture and a score can hold a key or a pedal. The
 Pedal controllers 64, 66 and 67 operate sustain, sostenuto and soft pedal.
 Turn on **Continuous MIDI pedal** to retain intermediate sustain depths.
 
+With a keyboard connected, **Sound → MIDI touch** controls live Web MIDI
+in Lune II · Live and Lune II · Studio. **Balanced** maps velocity 64 to 55
+and **Gentle** maps it to 46. Both preserve 1 and 127. **Linear** keeps
+each incoming velocity. All three use a dedicated [MIDI sampler](../src/audio/lune-response.mjs).
+**Original · bypass** restores the original levels, room and velocities
+for new controller notes. Held notes finish on the path where they started.
+
+The MIDI sampler shares the recordings with the score and makes its own
+copies of the level tables and room response. It measures the 12–280 ms
+attack in stereo, interpolates levels in dB between recorded velocities
+and plays the direct sound once. The room fades in from 4 to 8 ms. A
+stereo peak limiter on this input alone caps peaks at 0.985 with a 55 ms
+release time constant and no look-ahead. Compatibility mode uses a soft
+peak curve. The physical model, on-screen piano, computer keys, built-in
+pieces, imported files and exports keep their original signal paths.
+Pedal controls continue to operate the whole piano.
+
 When you connect a MIDI keyboard, Lune II starts loading its samples.
 If you play before they are ready with the score stopped, the physical
 model sounds the first phrase immediately. Lune II takes over at a new
@@ -105,6 +122,13 @@ stereo samples to the solver and checks the worker WAV against the
 [offline renderer](../src/audio/offline.mjs). The other tests compare
 prepared seeks with direct integration and verify the vibration tap
 against the solver's internal state.
+
+After `npm run build`, `node tests/keyboard.mjs` simulates two MIDI inputs
+and checks routing, releases, bypass, typing, mouse and imported scores.
+Add `--compat` for the fallback. Run `node tests/lune.mjs` in Chrome or add
+`--webkit` to verify the original bank stays intact and check the MIDI
+sampler's dynamics, room and peaks. Hardware latency and keyboard feel
+still require an actual controller.
 
 The shipped `src/audio/physical.wasm` is ready to use. To rebuild it,
 use `sh tools/dsp.sh` with a Clang toolchain supporting C23 `#embed`,

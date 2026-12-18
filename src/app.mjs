@@ -1,6 +1,6 @@
 import './force.css'
 import './board/live.css'
-import {midiInput} from './audio/midi-input.mjs'
+import {midiInput,midiVelocity} from './audio/midi-input.mjs'
 import {pitch as nameOf} from './pitch.mjs'
 import {icon} from './icons.mjs'
 import {impactInspector} from './impact.mjs'
@@ -28,7 +28,7 @@ let slowTest=null,needsFrame=true,showLabels=true,lastAnimated=false
 let forceCache,strikeNotice,probeReady=false
 const forceMode=()=>tab==='action'&&$('driveMode').value==='force'
 const pedals={64:false,66:false,67:false}
-let midiDamper=0
+let midiDamper=0,midiConnected=false
 const captured=new Set()
 const aux={soft:false,sostenuto:false,captured}
 let returnPose='side',preservePose=false
@@ -411,10 +411,14 @@ function liveEvent(m,v,from=0){
   const p=strike(m,v,from)
   return {midi:m,velocity:v,from:p.initialKey,delay:p.delay,pickup:p.pickup,speed:p.speed,start:audio.now(),end:Infinity}
 }
-function pressLive(m,v,duration,atImpact=false){
+// A controller and a virtual key can hold the same pitch independently.
+function liveId(m,controller){return controller?m+128:m}
+function pressLive(m,v,duration,source='keys'){
   if(m<21||m>108)return
   if(slowTest)stop()
-  const old=live.get(m)
+  const atImpact=source!=='keys',id=liveId(m,atImpact)
+  const old=live.get(id)
+  if(old&&old.source!==source)releaseLive(m,atImpact)
   const previous=old&&sample(old,audio.now(),false)
   const n=liveEvent(m,v,previous?.ready?previous.key:0)
   // A controller has already measured the key travel by the time it
@@ -427,17 +431,18 @@ function pressLive(m,v,duration,atImpact=false){
   if(duration!==undefined){
     n.end=n.start+n.delay+duration;list.push([wait+duration,UP,m,0])
   }
-  if(atImpact||midiAccess){
+  if(atImpact){
     const clear=!shift&&pedals[64]<.5&&!pedals[66]&&![...live.values()].some(note=>!Number.isFinite(note.end))
-    audio.midiStrike(clear)
+    audio.midiStrike(clear,source)
   }
-  slowTest=null;live.set(m,n);audio.live(list);needsFrame=true
+  n.source=source
+  slowTest=null;live.set(id,n);audio.live(list,source);needsFrame=true
 }
-function releaseLive(m){
-  const n=live.get(m)
+function releaseLive(m,controller=false){
+  const n=live.get(liveId(m,controller))
   if(!n||Number.isFinite(n.end))return
   n.end=Math.max(audio.now(),n.start+n.delay+.008)
-  audio.live([[Math.max(0,n.end-audio.now()),UP,m,0]])
+  audio.live([[Math.max(0,n.end-audio.now()),UP,m,0]],n.source)
   needsFrame=true
 }
 async function tone(m,v=64,duration=.65){
@@ -700,6 +705,7 @@ function chooseRoom(){
 function settings(){
   const voice=+$('voice').value
   const lune=$('engine').value!=='physical',studio=$('engine').value==='studio'
+  $('midiTouch').parentElement.hidden=!midiConnected||!lune
   const label=voice===0?(lune?'Lune II':'Calibrated'):(voice>0?'Brighter ':'Softer ')+Math.abs(voice)+'%'
   text('voiceValue',label)
   $('voice').setAttribute('aria-valuetext',label)
@@ -793,10 +799,21 @@ $('defaults').onclick=()=>{
   $('stopType').value='factory'
   $('glint').checked=true;stage?.setLights(true)
   $('continuous').checked=false
+  $('midiTouch').value='balanced'
   setRange('sustainDepth',Math.round(defaults.sustain*100))
   resetPedals(false)
   settings();retime()
 }
+function midiSource(){
+  return $('midiTouch').value==='original'?'original':'midi'
+}
+function updateMidiInputs(n){
+  midiConnected=!!n
+  $('midiTouch').parentElement.hidden=!n||$('engine').value==='physical'
+  if(n)audio.prepareKeyboard(midiSource())
+  else audio.endMidi()
+}
+$('midiTouch').onchange=()=>audio.prepareKeyboard(midiSource())
 $('midi').onclick=async()=>{
   const button=$('midi')
   button.disabled=true
@@ -804,20 +821,23 @@ $('midi').onclick=async()=>{
     await audio.unlock()
     if(!navigator.requestMIDIAccess)throw Error('For a MIDI keyboard, open the site in a browser with Web MIDI support.')
     if(midiAccess){
-      midiAccess.disconnect();midiAccess=null
+      midiAccess.disconnect();midiAccess=null;updateMidiInputs(0)
       button.lastChild.nodeValue='MIDI input';say('MIDI input disconnected');return
     }
     const access=await navigator.requestMIDIAccess({sysex:false})
     midiAccess=midiInput(access,{
-      press:(key,v)=>pressLive(key,v,undefined,true),
-      release:releaseLive,
+      press(key,v){
+        if($('engine').value!=='physical')v=midiVelocity(v,$('midiTouch').value)
+        pressLive(key,v,undefined,midiSource())
+      },
+      release:key=>releaseLive(key,true),
       pedal(key,v){
         if(key===64){midiDamper=v;sustainDepth()}
         else manualPedal(key,v>=64)
       },
       connected(n){
         say(n?n+' MIDI input'+(n===1?'':'s')+' connected':'Listening for a MIDI keyboard')
-        if(n)audio.prepareKeyboard()
+        updateMidiInputs(n)
       }
     })
     button.lastChild.nodeValue='Disconnect'
@@ -921,8 +941,9 @@ function draw(t){
       if(!selected||s.elapsed-selected.elapsed<.026&&s.velocity>selected.velocity)selected=s
     }
   }
-  for(const [m,n] of live){
-    if(time>n.end+(pedal?3:.17)){live.delete(m);continue}
+  for(const [id,n] of live){
+    if(time>n.end+(pedal?3:.17)){live.delete(id);continue}
+    const m=n.midi
     selected=sample(n,time,aux.captured.has(m)?1:pedal);parts.set(m,selected)
   }
   if(slowTest){

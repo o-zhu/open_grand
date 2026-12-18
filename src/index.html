@@ -187,6 +187,7 @@
   <div class="pedals"><button id="soft" aria-pressed="false" title="Una corda">Soft</button><button id="hold" aria-pressed="false">Sostenuto</button><button id="sustain" aria-pressed="false">Sustain</button></div>
   <label for="sustainDepth">Sustain depth <output id="depthValue" for="sustainDepth">10%</output></label>
   <input id="sustainDepth" type="range" min="0" max="100" value="10" step="1">
+  <label for="midiTouch" hidden>MIDI touch <select id="midiTouch" title="Live Lune keyboard only. Original bypasses all MIDI sound changes."><option value="balanced">Balanced</option><option value="gentle">Gentle</option><option value="linear">Linear</option><option value="original">Original · bypass</option></select></label>
   <label for="continuous">Continuous MIDI pedal <input id="continuous" type="checkbox" title="Use the full range of controller 64 in MIDI files and on connected keyboards"></label>
   <div class="row buttons"><button id="midi"><i data-icon="keys"></i>MIDI input</button><button id="save"><i data-icon="save"></i>Export WAV</button></div>
   <a class="listenLink" href="methods.html" target="_blank" rel="noopener">Inside the sound</a>

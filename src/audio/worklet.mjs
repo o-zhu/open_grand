@@ -57,3 +57,30 @@ class ConcertGrand extends AudioWorkletProcessor{
   }
 }
 registerProcessor('concert-grand',ConcertGrand)
+
+// Guard only the live MIDI sampler. Follow the louder channel so an
+// overload cannot pull the stereo image sideways.
+// No look-ahead buffer, and unity gain until an actual peak needs it.
+class MidiOutput extends AudioWorkletProcessor{
+  constructor(){
+    super()
+    this.gain=1
+    this.release=1-Math.exp(-1/(.055*sampleRate))
+  }
+  process(inputs,outputs){
+    const input=inputs[0]
+    if(!input.length){this.gain=1;return true}
+    const l=input[0],r=input[1]||l,left=outputs[0][0],right=outputs[0][1]
+    let g=this.gain
+    for(let i=0;i<left.length;i++){
+      const peak=Math.max(Math.abs(l[i]),Math.abs(r[i]))
+      g+=(1-g)*this.release
+      if(peak*g>.985)g=.985/peak
+      left[i]=l[i]*g
+      right[i]=r[i]*g
+    }
+    this.gain=g
+    return true
+  }
+}
+registerProcessor('midi-output',MidiOutput)

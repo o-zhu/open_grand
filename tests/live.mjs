@@ -15,7 +15,8 @@ import '../tools/read-scores.mjs'
 const module=new WebAssembly.Module(readFileSync('src/audio/physical.wasm'))
 laboratory(module).voicing(settings.voice)
 const original=readFileSync('dist/worklet.js','utf8')
-assert.equal(original.split('registerProcessor(').length,2)
+const registration='registerProcessor("concert-grand",'
+assert.equal(original.split(registration).length,2)
 const recorder=`
 function recordProduction(name,Production){
   registerProcessor(name,class extends Production{
@@ -29,7 +30,7 @@ function recordProduction(name,Production){
     }
   })
 }
-`+original.replace('registerProcessor(','recordProduction(')
+`+original.replace(registration,'recordProduction("concert-grand",')
 
 const portable=process.argv.includes('--portable')?pathToFileURL('outputs/Open Grand.html'):null
 const http=server()
@@ -137,12 +138,14 @@ try{
     assert(skew<=128,'browser clock differs by more than one render quantum')
     assert.equal(captured,map)
     assert(map?states>rate/6:states===0,'live state stream')
-    if(start)assert.equal(observed.seek,'prepared')
-    const {events}=plan(JSON.parse(readFileSync('private/lab/'+piece+'.json')))
+    const {events,strokes}=plan(JSON.parse(readFileSync('private/lab/'+piece+'.json')))
+    // Initial Play of the featured prelude trims silence before key travel.
+    const at=piece==='chopin'&&!start?Math.max(0,strokes[0].start-.1):start
+    if(at)assert.equal(observed.seek,'prepared')
     const engine=new Engine(module,scale,rate)
     const held={64:settings.sustain}
-    const state=start?prepareSeek({module,scale,rate,events,value,start,held}):null
-    engine.scheduleFrom(events,start,state,held);engine.apply(value)
+    const state=at?prepareSeek({module,scale,rate,events,value,start:at,held}):null
+    engine.scheduleFrom(events,at,state,held);engine.apply(value)
     assert.equal(offset,engine.clock/rate)
     const n=3*rate,ref=new Float32Array(2*n)
     engine.render(ref.subarray(0,n),ref.subarray(n))

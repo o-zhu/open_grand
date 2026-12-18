@@ -1,6 +1,7 @@
 import {loadBank} from './lune-assets.mjs'
 import {masterID,prepareConcert,exportConcert} from './lune-concert.mjs'
 import {LuneSampler} from './lune-sampler.mjs'
+import {midiBank,MidiSampler} from './lune-response.mjs'
 import {withFlac} from './flac-client.mjs'
 import {renderPiano} from './lune-export.mjs'
 import {scale} from './scale.mjs'
@@ -173,43 +174,89 @@ export function adjust(updates){
   probe?.voicing(value.voice)
   modelControls()
   sampler?.adjust(value)
-  keyboard?.adjust(value)
+  for(const input of Object.values(inputs))input.sampler?.adjust(value)
   render?.adjust(value)
   if(playing&&(switched||value.lune&&(masterID(current,value,stops)!==mode||previousVoice!==value.voice))){
     go(current,position(),stops)
   }
 }
-let sampler,keyboard,render,current,mode,seek,stops={64:concertPreset.sustain}
+let sampler,render,current,mode,seek,bank,stops={64:concertPreset.sustain}
+// Each source owns its voices and any events waiting for the shared MP3s.
+// An Original Note Off still belongs to Original after a touch change.
+const inputs={keys:{},midi:{},original:{}}
 export function warmBank(){
   // A failed speculative load is retried on demand.
-  loadBank().catch(()=>{})
+  loadBank().then(b=>{bank=b}).catch(()=>{})
 }
 async function instrument(){
-  const bank=await loadBank()
+  bank=await loadBank()
   if(!sampler){
     sampler=new LuneSampler(context,context.destination,bank)
     sampler.adjust(value)
-    // Share decoded buffers, but keep live voices out of score rescheduling.
-    keyboard=new LuneSampler(context,context.destination,bank)
-    keyboard.adjust(value)
+    attach(inputs.keys)
   }
   return sampler
 }
-let preparing,pendingKeys
-export function prepareKeyboard(){
-  if(!value.lune||keyboard||preparing)return
-  preparing=instrument().catch(()=>fail('Lune II unavailable. Using the physical model for MIDI.'))
-    .finally(()=>{preparing=null})
+function midiOutput(){
+  if(!engine){
+    const output=new AudioWorkletNode(context,'midi-output',{outputChannelCount:[2],channelCount:2,channelCountMode:'explicit'})
+    output.onprocessorerror=node.onprocessorerror
+    output.connect(context.destination)
+    return output
+  }
+  // Compatibility path. Keep ordinary levels linear and round off peaks.
+  const output=context.createGain(),guard=context.createWaveShaper()
+  output.gain.value=.125
+  guard.curve=Float32Array.from({length:32769},(_,i)=>{
+    const x=(i-16384)/2048,over=Math.abs(x)-.90
+    return over<=0?x:Math.sign(x)*(.90+over/Math.hypot(1,over/.085))
+  })
+  output.connect(guard).connect(context.destination)
+  return output
+}
+function attach(input){
+  if(input.sampler)return
+  if(input===inputs.midi){
+    const voiced=midiBank(context,bank)
+    input.sampler=new MidiSampler(context,midiOutput(),voiced)
+  }else input.sampler=new LuneSampler(context,context.destination,bank)
+  input.sampler.adjust(value)
+}
+export function prepareKeyboard(source){
+  const input=inputs[source]
+  if(!value.lune||input.preparing)return
+  const prepare=()=>{
+    if(input!==inputs[source]||!value.lune)return
+    attach(input)
+    input.sampler.prepareRoom?.()
+  }
+  // A completed background load is usable on this very first key.
+  if(bank){prepare();return}
+  input.preparing=instrument().then(prepare)
+    .catch(()=>{if(input===inputs[source])fail('Lune II unavailable. Using the physical model for MIDI.')})
+    .finally(()=>{input.preparing=null})
 }
 // A Note On and its Note Off must never wait on the same download and
 // then fire together. The running physics engine can sound the first
 // phrase immediately. Change back only at a new, unpedalled attack.
-export function midiStrike(clear){
+export function midiStrike(clear,source){
   if(!value.lune)return
-  prepareKeyboard()
+  prepareKeyboard(source)
   if(playing)return
-  if(!keyboard)monitor(true)
+  if(!inputs[source].sampler)monitor(true)
   else if(clear)monitor(false)
+}
+export function endMidi(){
+  monitor(false)
+  // Discard pending controller loads without interrupting a score or other keys.
+  const guard=inputs.midi.sampler?.destination
+  for(const source of ['midi','original']){
+    const input=inputs[source]
+    input.pending=null
+    input.sampler?.stop()
+    inputs[source]={}
+  }
+  if(guard)setTimeout(()=>guard.disconnect(),65)
 }
 let loadingTimer
 export function loadingScore(active){
@@ -225,7 +272,10 @@ export function loadingScore(active){
 }
 function silence(keepKeys=false){
   monitor(false)
-  if(!keepKeys){pendingKeys=null;keyboard?.stop()}
+  if(!keepKeys)for(const input of Object.values(inputs)){
+    input.pending=null
+    input.sampler?.stop()
+  }
   seek?.abort()
   seek=null
   sampler?.stop()
@@ -327,7 +377,7 @@ export function stop(tail=false){
   // returns. There is no tail to preserve in that case.
   if(!tail||seek){silence();energy.fill(0);post({type:'stop'})}
 }
-export function live(events){
+export function live(events,source='keys'){
   // A key arriving while a seek is pending takes precedence over pre-roll.
   // Install the new score first so the gesture survives the reset.
   if(seek&&events.some(e=>e[1]!==PEDAL))go(current,pausedAt,stops,true)
@@ -338,26 +388,40 @@ export function live(events){
   }
   if(!context||!value.lune)return
   if(playing&&changed)go(current,position(),stops,false,true)
-  if(monitoring||events.every(e=>e[1]===PEDAL)&&!keyboard?.output&&!pendingKeys)return
+  // Pedals still operate the whole piano. Notes never cross input paths.
+  if(events.every(e=>e[1]===PEDAL)){
+    for(const input of Object.values(inputs)){
+      if(input.sampler?.output||input.pending)playKeys(input,events)
+    }
+    return
+  }
+  if(monitoring){
+    if(source!=='keys')return
+    monitor(false)
+  }
+  playKeys(inputs[source],events)
+}
+function playKeys(input,events){
   const initial=()=>Object.entries(stops).map(([k,v])=>[0,PEDAL,+k,v])
-  if(keyboard){
-    if(!keyboard.output)keyboard.live(initial())
-    keyboard.live(events);return
+  if(input.sampler&&!input.pending){
+    if(!input.sampler.output)input.sampler.live(initial())
+    input.sampler.live(events);return
   }
   // During accompaniment the model is already following the score.
   // Preserve event spacing if its live samples are still being decoded.
-  if(!pendingKeys){
-    const pending=pendingKeys={origin:now(),events:initial()}
+  if(!input.pending){
+    const pending=input.pending={origin:now(),events:initial()}
     instrument().then(()=>{
-      if(pendingKeys!==pending)return
-      pendingKeys=null
-      if(!monitoring)keyboard.live(pending.events)
+      if(input.pending!==pending)return
+      attach(input)
+      input.pending=null
+      input.sampler.live(pending.events)
     }).catch(error=>{
-      if(pendingKeys===pending){pendingKeys=null;fail(error)}
+      if(input.pending===pending){input.pending=null;fail(error)}
     })
   }
-  const offset=now()-pendingKeys.origin
-  for(const [t,...rest] of events)pendingKeys.events.push([t+offset,...rest])
+  const offset=now()-input.pending.origin
+  for(const [t,...rest] of events)input.pending.events.push([t+offset,...rest])
 }
 export async function bounce(song,progress,signal,held={},flac=false){
   const options={...value,gain:settings.gain}
