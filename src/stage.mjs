@@ -49,7 +49,6 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
   renderer.setClearColor(0,0);renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=1;renderer.outputColorSpace=T.SRGBColorSpace
   const instrument=await createInstrument(renderer)
-  instrument.prepareMotion()
   // Keep the quality choice for the lifetime of the stage. Coarse-pointer
   // devices and smaller CPUs keep the native multisampling and analytical
   // wire filter without the cost of another geometry pass.
@@ -66,13 +65,6 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
     focus=null;fade=0
     instrument.forget()
   }
-  let movingUntil=0,refine=false
-  function cameraChanged(){
-    // Wheel events can begin and end within a single frame. Do not
-    // change detail on pointer-down unless the camera actually moved.
-    if(active)movingUntil=performance.now()+140
-    dirtyIt()
-  }
   function controls(){
     orbit?.dispose()
     orbit=new OrbitControls(model.camera,canvas)
@@ -80,9 +72,17 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
     orbit.maxDistance=model===action?1.8:14
     orbit.enableDamping=false
     orbit.zoomSpeed=.76;orbit.rotateSpeed=.76;orbit.panSpeed=.85
-    orbit.addEventListener('change',cameraChanged)
-    orbit.addEventListener('start',()=>{interrupt();active=true;dirtyIt()})
-    orbit.addEventListener('end',()=>{active=false;dirtyIt()})
+    // Input changes the camera, never the mesh or sampling path. A click
+    // alone needs no render. Refit moving callouts once a drag finishes.
+    orbit.addEventListener('start',()=>{
+      if(focus)dirtyIt()
+      interrupt();active=true
+    })
+    orbit.addEventListener('change',dirtyIt)
+    orbit.addEventListener('end',()=>{
+      active=false
+      if(labels&&(model===action||diagrams.has(name)))dirtyIt()
+    })
   }
   function targetFov(preset,inset=0){
     const min=preset.minAspect??preset.aspect??1.4
@@ -209,7 +209,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
   }
   function select(view,pose){
     releaseAll()
-    movingUntil=0;refine=false;active=false;interrupt();pointer=null
+    active=false;interrupt();pointer=null
     tab=view
     if(tab==='board')return
     if(tab==='action')action??=createAction()
@@ -231,7 +231,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
   function update(notes,pedal,time,selected,force,aux){
     if(lost||tab==='board'||!w||!h)return
     const t=performance.now()
-    if(!dirty&&!force&&!focus&&!(refine&&t>=movingUntil))return
+    if(!dirty&&!force&&!focus)return
     const throttle=windows||aux.fastDisplay
     if(busy(throttle)){dirty=true;return}
     if(resizePending)allocate()
@@ -242,14 +242,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
     if(model===action)model.update(selected.midi,{soft:aux.soft,concert:aux.concert,...selected})
     else model.update(notes,pedal,time,aux)
     model.prepareCamera?.()
-    if(model===instrument){
-      // Project the target-plane scale in CSS pixels, retaining the
-      // original close-up topology, sampling grid and reflection maps.
-      const span=2*orbit.target.distanceTo(model.camera.position)*Math.tan(model.camera.fov*Math.PI/360)
-      const wide=name==='grand'||name==='exploded'||name==='underside'
-      refine=wide&&t<movingUntil&&span>1.75&&span/h>.0013
-      instrument.draw(passes,fade,refine,!focus&&t>=movingUntil)
-    }
+    if(model===instrument)instrument.draw(passes,fade)
     else renderer.render(model.scene,model.camera)
     if(throttle){
       const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
@@ -306,7 +299,13 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
   }
   window.addEventListener('blur',releaseAll)
   canvas.addEventListener('pointerdown',e=>{pointer=e.button===0&&e.isPrimary?[e.clientX,e.clientY]:null})
-  canvas.addEventListener('pointermove',e=>{if(pointer&&Math.hypot(pointer[0]-e.clientX,pointer[1]-e.clientY)>6)pointer=null})
+  // A one-pixel pan at the tuning pins can be smaller than the controls'
+  // world-space change threshold. Present it on that first input as well.
+  canvas.addEventListener('wheel',dirtyIt,{passive:true})
+  canvas.addEventListener('pointermove',e=>{
+    if(active)dirtyIt()
+    if(pointer&&Math.hypot(pointer[0]-e.clientX,pointer[1]-e.clientY)>6)pointer=null
+  })
   canvas.addEventListener('pointercancel',()=>{pointer=null})
   canvas.addEventListener('pointerup',e=>{
     if(!pointer)return
@@ -320,6 +319,6 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
     if(midi>=21&&midi<=108)onPlay(midi)
   })
   return {select,preset,setLid,setDesk,setFallboard,update,refresh:dirtyIt,
-    pending:()=>!lost&&tab!=='board'&&w>0&&h>0&&(dirty||!!focus||refine),
+    pending:()=>!lost&&tab!=='board'&&w>0&&h>0&&(dirty||!!focus),
     setLights:v=>{instrument.setHighlight(v);dirtyIt()},labels:v=>{labels=v;captions.clear();dirtyIt()}}
 }

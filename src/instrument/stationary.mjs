@@ -45,14 +45,18 @@ export function stationary(renderer,scene){
   function invalidate(){
     for(const entry of slots.values())entry.valid=false
   }
-  renderer.domElement.addEventListener('webglcontextrestored',invalidate)
+  function restored(){
+    for(const entry of slots.values())entry.checked=false
+    invalidate()
+  }
+  renderer.domElement.addEventListener('webglcontextrestored',restored)
   function release(){
     for(const {target} of slots.values())target.dispose()
     slots.clear()
     material.uniforms.colorMap.value=material.uniforms.depthMap.value=null
   }
   function dispose(){
-    renderer.domElement.removeEventListener('webglcontextrestored',invalidate)
+    renderer.domElement.removeEventListener('webglcontextrestored',restored)
     release()
     material.dispose()
     vertices.dispose()
@@ -81,7 +85,10 @@ export function stationary(renderer,scene){
       if(!entry.valid||target.width!==size.x||target.height!==size.y||
         !view.equals(camera.matrixWorldInverse)||!projection.equals(camera.projectionMatrix)){
         entry.valid=false
-        target.setSize(size.x,size.y)
+        if(target.width!==size.x||target.height!==size.y){
+          entry.checked=false
+          target.setSize(size.x,size.y)
+        }
         camera.layers.set(background)
         if(output)renderer.setRenderTarget(target)
         renderer.render(scene,camera)
@@ -98,7 +105,9 @@ export function stationary(renderer,scene){
         }
         renderer.setRenderTarget(output)
         if(gl.isContextLost())return
-        if(gl.getError()!==gl.NO_ERROR){
+        // Validate a new allocation once. Asking the driver for errors on
+        // every camera delta can serialize the browser and the GPU.
+        if(!entry.checked&&gl.getError()!==gl.NO_ERROR){
           // A driver that cannot resolve the depth attachment keeps the
           // original complete render path. Never show stale colour or depth.
           failed=true
@@ -109,7 +118,7 @@ export function stationary(renderer,scene){
         }
         view.copy(camera.matrixWorldInverse)
         projection.copy(camera.projectionMatrix)
-        entry.valid=true
+        entry.checked=entry.valid=true
       }
       material.uniforms.colorMap.value=target.texture
       material.uniforms.depthMap.value=target.depthTexture

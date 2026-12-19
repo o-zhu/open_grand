@@ -44,20 +44,24 @@ with browser antialiasing at up to 1.25 device pixels per CSS pixel and
 about 2.1 million pixels. It also checks outstanding GPU work at ordinary
 refresh rates. Other desktops keep the original display settings.
 
-With a stationary camera, [the renderer](../src/instrument/stationary.mjs)
-stores color and depth for static parts of the piano and lid reflection.
-The moving keys, strings, dampers and pedals still draw against that depth.
-Camera, assembly, lighting or size changes invalidate the affected layers.
-The full render path remains available on devices with incompatible depth
-buffers or insufficient cache space. Small differences can occur along
-antialiased edges. Run `node tests/stage-performance.mjs` to compare
-rendering work and pixels or `node tests/idle.mjs` to check sleep and wake.
+Orbiting, panning and zooming use the same full geometry, sampling grid
+and depth handling as a stationary view. Input never changes the detail
+of a bridge, tuning pin or action part. There is no timed switch back
+to a higher-quality image when a drag stops.
 
-During wide orbits, pans and zooms in Grand, Underside and Exploded views,
-the renderer can draw fewer triangles inside the instrument. It keeps
-the same vertex data, reflection sizes, pixel grid and antialiasing.
-Close-ups, picking and settled frames use the original meshes. If the
-optional triangle lists are unavailable, the full geometry remains playable.
+[The renderer](../src/instrument/stationary.mjs) stores color and depth
+for static parts of the piano and the lid reflection. A new projection
+rebuilds those layers. Identical projections reuse them while the keys,
+strings, dampers and pedals keep moving. Assembly and size changes
+invalidate the affected layers. A device with incompatible depth buffers
+or insufficient cache space draws the full scene directly throughout.
+The two paths can differ at antialiased edges.
+
+Run `node tests/navigation.mjs` to compare the first moved frame with
+the released and settled view at the same camera angle. The test uses
+both graphics profiles. Add `--webkit` to run it in WebKit.
+`node tests/stage-performance.mjs` checks rendering work, pixels and
+context recovery. `node tests/idle.mjs` checks sleep and wake.
 
 ## Edit and rebuild
 
@@ -93,7 +97,9 @@ outputs in [assets/instrument](../assets/instrument/) together.
 - `grand.bin` carries meshes, motion tags and vertex lighting.
 - `light.bin` carries projected shadows, wire lighting and a light volume for the music desk.
 - `rank.bin` carries lighting for the moving action, key sticks, rails and frame.
-- `motion.bin` contains the optional navigation indices. Regenerate them with [`node tools/motion.mjs`](../tools/motion.mjs) after packing.
+- `motion.bin` holds the earlier simplified indices for geometry checks.
+  The interactive stage no longer requests them. Regenerate the fixture
+  with [`node tools/motion.mjs`](../tools/motion.mjs) after packing.
 
 The clearance check sweeps 12 poses at four lateral shifts. For a quick
 check of the finish, run `node tests/iron-finish.mjs`.

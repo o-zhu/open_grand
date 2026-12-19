@@ -28,10 +28,10 @@ function chord(t,key,soft=false){
   const notes=new Map([36,48,53,60,64,71,84].map(m=>[m,{key,hammer:key,damper:.95,elapsed:t}]))
   app.update(notes,+soft,t,{soft,sostenuto:soft,captured:new Set([48,60])})
 }
-function frame(n,stable){
+function frame(n,useLayers){
   renderer.info.autoReset=false
   renderer.info.reset()
-  app.draw(n,0,false,stable)
+  app.draw(n,0,useLayers)
   const pixels=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4)
   gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
   if(gl.getError()||camera.layers.mask!==1||renderer.getRenderTarget())throw Error('Leaked render state')

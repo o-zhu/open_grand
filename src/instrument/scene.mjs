@@ -1,6 +1,6 @@
 import {shiftMm} from '../action/shift.mjs';
 import * as T from 'three';
-import {unpack,navigationMeshes} from './model.mjs';
+import {unpack} from './model.mjs';
 import {glue} from './piano/belly-datum.mjs';
 import {swing} from './piano/fallboard-plan.mjs';
 import {optics} from './optics.mjs';
@@ -91,25 +91,15 @@ export async function createInstrument(renderer,onProgress=()=>{}){
   const samples=sampling(renderer);
   const layers=stationary(renderer,scene);
   const drawLayer=i=>mirrors.drawCached(camera,i,layers);
-  let motion,disposed=false
-  function prepareMotion(){
-    return navigationMeshes(scene).then(meshes=>{
-      if(disposed)meshes.dispose()
-      else motion=meshes
-    }).catch(()=>{}) // A stale optional index should never disable the piano.
-  }
-  function draw(count=1,alpha=0,moving=false,stable=false){
+  function draw(count=1,alpha=0,useLayers=true){
     uniforms.deskPresent.value=Number(objects.rest.visible);
-    if(moving)motion?.use(true)
-    try{
-      // On a cutaway bench with very little static geometry the extra
-      // full-screen pass would cost more than drawing the rails again.
-      const cache=stable&&!moving&&count<=2&&objects.cast.visible&&layers?.fits(count)&&!renderer.getRenderTarget();
-      samples.draw(scene,camera,count,uniforms.mirrorOffset.value,cache?drawLayer:undefined);
-      samples.dissolve(alpha);
-    }finally{
-      if(moving)motion?.use(false)
-    }
+    // A changed projection rebuilds the exact same layers used by a held
+    // pose. Switching to a direct MSAA render for navigation changes the
+    // resolved depth where a wire or a hammer crosses a static silhouette.
+    // Cutaway benches have too little fixed geometry to justify caching.
+    const cache=useLayers&&count<=2&&objects.cast.visible&&layers?.fits(count)&&!renderer.getRenderTarget();
+    samples.draw(scene,camera,count,uniforms.mirrorOffset.value,cache?drawLayer:undefined);
+    samples.dissolve(alpha);
   }
   function still(count,alpha){
     draw(count,alpha);
@@ -216,7 +206,7 @@ export async function createInstrument(renderer,onProgress=()=>{}){
   }
   function pick(raycaster){return turned||cover>0?null:choose(raycaster,open,rankVisible,exploded);}
   function dispose(){
-    disposed=true;motion?.dispose();layers?.dispose();mirrors.dispose();samples.dispose();ambient.dispose();timber.dispose();wireLight.dispose();deskLight.dispose();micro.dispose();array.dispose();
+    layers?.dispose();mirrors.dispose();samples.dispose();ambient.dispose();timber.dispose();wireLight.dispose();deskLight.dispose();micro.dispose();array.dispose();
     for(const o of scene.children){o.geometry.dispose();if(o.material!==surface)o.material.dispose();}
     clipped.dispose();surface.dispose();scene.clear();
   }
@@ -224,5 +214,5 @@ export async function createInstrument(renderer,onProgress=()=>{}){
   camera.lookAt(...presets.grand.target);
   onProgress(1);
   const points=landmarks(objects.dampers,uniforms);
-  return {scene,camera,draw,prepareMotion,still,forget:samples.forget,update,pick,pedalAt,points,dispose,presets,setOpenwork,setFallboard,setLid,setDesk,setHighlight,prepareCamera,keys};
+  return {scene,camera,draw,still,forget:samples.forget,update,pick,pedalAt,points,dispose,presets,setOpenwork,setFallboard,setLid,setDesk,setHighlight,prepareCamera,keys};
 }
