@@ -25,7 +25,9 @@ a browser that supports Web MIDI on a secure origin or localhost.
 * [The scheduler](src/audio/sequence.mjs) is shared by the instrument
   and [film](docs/film.md). Score times represent string attacks. Moving
   the start of a key press changes preparation time.
-* [The C engine](src/audio/core.c) computes the physical sound. Start with
+* [Lune Physical](src/audio/lune/piano.c) synthesizes the playable piano.
+  See [the solver](docs/engines.md) and [fit checks](docs/lune/).
+* [The mechanical solver](src/audio/core.c) powers the force and soundboard studies. Start with
   [the acoustic model](docs/acoustics.md) and [the board](docs/board.md)
   before changing constants or rebuilding coefficients.
 * [Music](docs/music.md) explains how to add another piece.
@@ -40,7 +42,7 @@ packed mesh and tables. Further checks are grouped by what changed.
 | --- | --- | --- |
 | `npm run test:geometry` | Geometry subset, clear surfaces and mechanical constraints | None |
 | `npm run test:browser` | Rebuild, play, seek, import, export and inspect multiple layouts | Google Chrome and Playwright WebKit |
-| `npm run test:portable` | Exercise the single HTML through `file:` in both browsers | Same browsers, extra RAM and about 500 MiB for output |
+| `npm run test:portable` | Exercise the single HTML through `file:` in both browsers | Same browsers, about 20 MiB for output |
 | `npm run test:physics` | Numerical checks including isolated contributions and modal projections | Python, Clang with WebAssembly SIMD and C23 `#embed` support, `wasm-ld` |
 | `npm run test:concert` | Headroom stress cases and full performance renders | Google Chrome for score extraction, substantial CPU time |
 | `npm run test:velocity` | Extended pass over 88 keys, 127 velocities, five room settings and three shift positions | Substantial CPU time |
@@ -62,7 +64,9 @@ npm run test:physics
 ```
 
 Set `WASM_CC` to a compatible Clang binary if the system compiler lacks
-the WebAssembly target. `npm run build:wasm` replaces the shipped modules.
+the WebAssembly target. `npm run build:lune` uses Zig 0.14.1
+to rebuild the instrument and mechanics modules. Set `ZIG` to the compiler
+path if needed. `npm run build:wasm` also rebuilds the study and projector.
 `npm run build:geometry` needs Embree 4 and oneTBB as described in the
 [instrument guide](docs/instrument.md). Both are optional for web work.
 
@@ -71,18 +75,12 @@ Use `OPEN_GRAND_RATE` for 44100, 48000 or 96000 Hz. Include the register,
 velocity, pedals, sample rate, engine and a minimal reproducible score in
 an audio bug report. Avoid uploading recordings you cannot share.
 
-## Hosting with a smaller budget
+## Static hosting
 
-The ordinary build keeps the 24-bit concert assets. The hosted edition
-uses compatible stereo FLAC at the same 48 kHz sample rate. Its Chopin
-sonata and two alternate takes use 20 significant bits. The remaining
-concerts use 21. The last room return still runs in the player.
-
-With the Python dependencies installed, run `.venv/bin/python tools/compact.py`.
-The script dithers each stream, decodes the result and checks every sample.
-It writes a partial tree to `private/compact/`. Overlay that tree on a
-**separate clean checkout** and run `npm ci && npm run build` there.
-Deploy only `dist/`. Keep the full-resolution files in your main tree.
+Run `npm ci && npm run build` and deploy only `dist/`.
+The browser loads the fitted instrument, geometry and selected score.
+There are no performance streams or separate hosting encodes to prepare.
+Keep `.wasm` and `.bin` files intact when copying a build.
 
 ## Sending changes
 

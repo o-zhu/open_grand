@@ -1,6 +1,6 @@
 import './force.css'
 import './board/live.css'
-import {midiInput} from './audio/midi-input.mjs'
+import {midiInput,midiVelocity} from './audio/midi-input.mjs'
 import {pitch as nameOf} from './pitch.mjs'
 import {icon} from './icons.mjs'
 import {impactInspector} from './impact.mjs'
@@ -28,7 +28,7 @@ let slowTest=null,needsFrame=true,showLabels=true,lastAnimated=false
 let forceCache,strikeNotice,probeReady=false
 const forceMode=()=>tab==='action'&&$('driveMode').value==='force'
 const pedals={64:false,66:false,67:false}
-let midiDamper=0
+let midiDamper=0,midiConnected=false
 const captured=new Set()
 const aux={soft:false,sostenuto:false,captured}
 let returnPose='side',preservePose=false
@@ -294,7 +294,6 @@ async function play(){
   clearStrikeNotice()
   const r=++run
   starting=true;stateButton();audio.loadingScore(true)
-  warmPiano()
   try{
     await audio.unlock()
     if(run!==r)return
@@ -411,10 +410,14 @@ function liveEvent(m,v,from=0){
   const p=strike(m,v,from)
   return {midi:m,velocity:v,from:p.initialKey,delay:p.delay,pickup:p.pickup,speed:p.speed,start:audio.now(),end:Infinity}
 }
-function pressLive(m,v,duration,atImpact=false){
+// A controller and a virtual key can hold the same pitch independently.
+function liveId(m,controller){return controller?m+128:m}
+function pressLive(m,v,duration,source='keys'){
   if(m<21||m>108)return
   if(slowTest)stop()
-  const old=live.get(m)
+  const atImpact=source!=='keys',id=liveId(m,atImpact)
+  const old=live.get(id)
+  if(old&&old.source!==source)releaseLive(m,atImpact)
   const previous=old&&sample(old,audio.now(),false)
   const n=liveEvent(m,v,previous?.ready?previous.key:0)
   // A controller has already measured the key travel by the time it
@@ -427,17 +430,14 @@ function pressLive(m,v,duration,atImpact=false){
   if(duration!==undefined){
     n.end=n.start+n.delay+duration;list.push([wait+duration,UP,m,0])
   }
-  if(atImpact||midiAccess){
-    const clear=!shift&&pedals[64]<.5&&!pedals[66]&&![...live.values()].some(note=>!Number.isFinite(note.end))
-    audio.midiStrike(clear)
-  }
-  slowTest=null;live.set(m,n);audio.live(list);needsFrame=true
+  n.source=source
+  slowTest=null;live.set(id,n);audio.live(list,source);needsFrame=true
 }
-function releaseLive(m){
-  const n=live.get(m)
+function releaseLive(m,controller=false){
+  const n=live.get(liveId(m,controller))
   if(!n||Number.isFinite(n.end))return
   n.end=Math.max(audio.now(),n.start+n.delay+.008)
-  audio.live([[Math.max(0,n.end-audio.now()),UP,m,0]])
+  audio.live([[Math.max(0,n.end-audio.now()),UP,m,0]],n.source)
   needsFrame=true
 }
 async function tone(m,v=64,duration=.65){
@@ -699,14 +699,14 @@ function chooseRoom(){
 }
 function settings(){
   const voice=+$('voice').value
-  const lune=$('engine').value!=='physical',studio=$('engine').value==='studio'
-  const label=voice===0?(lune?'Lune II':'Calibrated'):(voice>0?'Brighter ':'Softer ')+Math.abs(voice)+'%'
+  $('midiTouch').parentElement.hidden=!midiConnected
+  const label=voice===0?'Lune Physical':(voice>0?'Brighter ':'Softer ')+Math.abs(voice)+'%'
   text('voiceValue',label)
   $('voice').setAttribute('aria-valuetext',label)
   for(const k of ['room','actionNoise','tempo'])text(k+'Value',$(k).value+'%')
   setRange('mobileVolume',$('volume').value);text('mobileVolumeValue',$('volume').value+'%')
   const concert=$('stopType').value==='concert'
-  audio.adjust({lune,studio,hall:roomType,concert,voice:voice/100,gain:playerGain(+$('volume').value),mix:+$('room').value/100,mechanical:+$('actionNoise').value/100})
+  audio.adjust({hall:roomType,concert,voice:voice/100,gain:playerGain(+$('volume').value),mix:+$('room').value/100,mechanical:+$('actionNoise').value/100})
   if(voice!==priorVoice||concert!==aux.concert){
     aux.concert=concert
     priorVoice=voice
@@ -719,7 +719,6 @@ function settings(){
 for(const k of ['voice','actionNoise','tempo','volume'])$(k).oninput=settings
 $('mobileVolume').oninput=e=>{setRange('volume',e.target.value);settings()}
 $('stopType').onchange=settings
-$('engine').onchange=settings
 $('venue').onchange=chooseRoom
 $('room').oninput=()=>{
   const level=+$('room').value
@@ -786,16 +785,23 @@ $('panic').onclick=()=>{
   dismiss()
 }
 $('defaults').onclick=()=>{
-  $('engine').value='lune'
   for(const [id,v] of Object.entries({volume:76,tempo:100,room:Math.round(defaults.mix*100),actionNoise:Math.round(defaults.mechanical*100),voice:Math.round(defaults.voice*100)}))setRange(id,v)
   roomType=defaults.hall;reflections=Math.round(defaults.mix*100)
   $('venue').value=String(roomType)
   $('stopType').value='factory'
   $('glint').checked=true;stage?.setLights(true)
   $('continuous').checked=false
+  $('midiTouch').value='balanced'
   setRange('sustainDepth',Math.round(defaults.sustain*100))
   resetPedals(false)
   settings();retime()
+}
+function midiSource(){
+  return $('midiTouch').value==='original'?'original':'midi'
+}
+function updateMidiInputs(n){
+  midiConnected=!!n
+  $('midiTouch').parentElement.hidden=!n
 }
 $('midi').onclick=async()=>{
   const button=$('midi')
@@ -804,20 +810,23 @@ $('midi').onclick=async()=>{
     await audio.unlock()
     if(!navigator.requestMIDIAccess)throw Error('For a MIDI keyboard, open the site in a browser with Web MIDI support.')
     if(midiAccess){
-      midiAccess.disconnect();midiAccess=null
+      midiAccess.disconnect();midiAccess=null;updateMidiInputs(0)
       button.lastChild.nodeValue='MIDI input';say('MIDI input disconnected');return
     }
     const access=await navigator.requestMIDIAccess({sysex:false})
     midiAccess=midiInput(access,{
-      press:(key,v)=>pressLive(key,v,undefined,true),
-      release:releaseLive,
+      press(key,v){
+        v=midiVelocity(v,$('midiTouch').value)
+        pressLive(key,v,undefined,midiSource())
+      },
+      release:key=>releaseLive(key,true),
       pedal(key,v){
         if(key===64){midiDamper=v;sustainDepth()}
         else manualPedal(key,v>=64)
       },
       connected(n){
         say(n?n+' MIDI input'+(n===1?'':'s')+' connected':'Listening for a MIDI keyboard')
-        if(n)audio.prepareKeyboard()
+        updateMidiInputs(n)
       }
     })
     button.lastChild.nodeValue='Disconnect'
@@ -921,8 +930,9 @@ function draw(t){
       if(!selected||s.elapsed-selected.elapsed<.026&&s.velocity>selected.velocity)selected=s
     }
   }
-  for(const [m,n] of live){
-    if(time>n.end+(pedal?3:.17)){live.delete(m);continue}
+  for(const [id,n] of live){
+    if(time>n.end+(pedal?3:.17)){live.delete(id);continue}
+    const m=n.midi
     selected=sample(n,time,aux.captured.has(m)?1:pedal);parts.set(m,selected)
   }
   if(slowTest){
@@ -951,16 +961,6 @@ function draw(t){
 }
 let lastSelected=sample(single().n,0,false)
 const request=new URLSearchParams(location.search)
-if(['physical','studio'].includes(request.get('engine')))$('engine').value=request.get('engine')
-// Warm the selected bank while the visitor explores the piano. On a
-// metered connection, wait for an explicit request to play.
-function warmPiano(){
-  if($('engine').value==='lune')audio.warmBank()
-}
-if(!navigator.connection?.saveData&&!globalThis.luneRead){
-  if(window.requestIdleCallback)requestIdleCallback(warmPiano,{timeout:1800})
-  else setTimeout(warmPiano,350)
-}
 if(request.get('room')==='dry')$('venue').value='dry'
 if(request.get('action')==='0')setRange('actionNoise',0)
 setRange('sustainDepth',Math.round(defaults.sustain*100))

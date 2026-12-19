@@ -6,16 +6,19 @@ import {pathToFileURL} from 'node:url'
 import {chromium,webkit} from 'playwright-core'
 import {server} from '../tools/serve.mjs'
 import {Engine} from '../src/audio/engine.mjs'
-import {scale} from '../src/audio/scale.mjs'
+import {scale,blows} from '../src/audio/scale.mjs'
 import {plan,concertPreset as settings} from '../src/audio/sequence.mjs'
 import {prepareSeek} from '../src/audio/seek.mjs'
 import {laboratory} from '../src/audio/analysis.mjs'
 import '../tools/read-scores.mjs'
 
-const module=new WebAssembly.Module(readFileSync('src/audio/physical.wasm'))
+const module=new WebAssembly.Module(readFileSync('src/audio/mechanism.wasm'))
+const physical={code:new WebAssembly.Module(readFileSync('src/audio/lune.wasm')),
+  parameters:readFileSync('src/audio/lune.bin'),blows}
 laboratory(module).voicing(settings.voice)
 const original=readFileSync('dist/worklet.js','utf8')
-assert.equal(original.split('registerProcessor(').length,2)
+const registration='registerProcessor("concert-grand",'
+assert.equal(original.split(registration).length,2)
 const recorder=`
 function recordProduction(name,Production){
   registerProcessor(name,class extends Production{
@@ -29,7 +32,7 @@ function recordProduction(name,Production){
     }
   })
 }
-`+original.replace('registerProcessor(','recordProduction(')
+`+original.replace(registration,'recordProduction("concert-grand",')
 
 const portable=process.argv.includes('--portable')?pathToFileURL('outputs/Open Grand.html'):null
 const http=server()
@@ -100,7 +103,7 @@ try{
     const value=dry?{...settings,mix:0,mechanical:0}:settings
     await page.goto(home+'?engine=physical&piece='+piece+'&t='+start+(map?'&vibrations=1':'')+(dry?'&room=dry&action=0':''))
     await page.waitForSelector('body[data-scene=ready] #play:enabled')
-    assert.equal(await page.locator('#engine').inputValue(),'physical')
+    assert.equal(await page.locator('#engine').textContent(),'Lune Physical')
     if(dry){
       assert.equal(await page.locator('#venue').inputValue(),'dry')
       assert.equal(await page.locator('#room').inputValue(),'0')
@@ -137,12 +140,14 @@ try{
     assert(skew<=128,'browser clock differs by more than one render quantum')
     assert.equal(captured,map)
     assert(map?states>rate/6:states===0,'live state stream')
-    if(start)assert.equal(observed.seek,'prepared')
-    const {events}=plan(JSON.parse(readFileSync('private/lab/'+piece+'.json')))
-    const engine=new Engine(module,scale,rate)
+    const {events,strokes}=plan(JSON.parse(readFileSync('private/lab/'+piece+'.json')))
+    // Initial Play of the featured prelude trims silence before key travel.
+    const at=piece==='chopin'&&!start?Math.max(0,strokes[0].start-.1):start
+    if(at)assert.equal(observed.seek,'prepared')
+    const engine=new Engine(module,scale,rate,undefined,physical)
     const held={64:settings.sustain}
-    const state=start?prepareSeek({module,scale,rate,events,value,start,held}):null
-    engine.scheduleFrom(events,start,state,held);engine.apply(value)
+    const state=at?prepareSeek({module,scale,lune:physical,rate,events,value,start:at,held}):null
+    engine.scheduleFrom(events,at,state,held);engine.apply(value)
     assert.equal(offset,engine.clock/rate)
     const n=3*rate,ref=new Float32Array(2*n)
     engine.render(ref.subarray(0,n),ref.subarray(n))

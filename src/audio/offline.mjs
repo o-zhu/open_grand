@@ -10,15 +10,16 @@ function frames(duration){
 
 // Keep one instrument and one clock across the whole score. The same
 // rendering loop feeds the local tools and the browser's WAV worker.
-function render({module,scale,events,value,profile,offset=0,held={}},n,write){
-  const engine=new Engine(module,scale,rate,profile)
+function render({module,scale,lune,events,value,profile,offset=0,held={}},n,write){
+  const engine=new Engine(module,scale,rate,profile,lune)
   engine.apply(value)
   // Keep floating-point headroom until we know the peak of both channels.
   engine.synth.d.unbounded(1)
+  if(lune)engine.lune.guard=false
   // Sostenuto catches notes already held, so it follows only the score
   // during a fresh export. Manual soft and sustain settings carry over.
   engine.scheduleFrom(events,offset,null,{64:held[64],67:held[67]})
-  const fade=Math.min(Math.floor(.5*n),rate*1.5)
+  const fade=Math.min(Math.floor(.5*n),rate*(lune?.012:1.5))
   const left=new Float32Array(rate),right=new Float32Array(rate)
   for(let first=0;first<n;first+=rate){
     const count=Math.min(rate,n-first)
@@ -45,7 +46,7 @@ export function offline(data,progress=()=>{}){
 // arrays for an entire sonata. Convert one second at a time, with one gain
 // for the whole performance so soft passages keep their relative dynamics.
 export async function physicalWave(data,progress=()=>{},encoder){
-  const n=frames(data.duration+2),blocks=[]
+  const n=frames(data.duration+(data.lune?5:2)),blocks=[]
   // In WebKit a file-origin blob worker can create and return a Blob,
   // but reading it back fails with NotReadableError. Keep one-second
   // float blocks for that worker and release each as we encode it.

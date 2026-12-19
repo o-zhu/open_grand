@@ -1,5 +1,9 @@
 # Checking the physical model
 
+This page covers the mechanical study in **Inside the sound**.
+See [Lune Physical](engines.md) for the playable instrument and
+[the all-key report](lune/) for its calibration measurements.
+
 Run `npm run test:physics` for the numerical suite. Two tests separate
 motion inside the solver from the pressure heard at the virtual microphone
 pair. Both repeat the same checks at 44.1, 48 and 96 kHz.

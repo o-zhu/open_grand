@@ -26,9 +26,10 @@ for(const item of readdirSync('dist',{recursive:true,withFileTypes:true})){
   const file=item.parentPath+'/'+item.name
   files.set(file.slice('dist'.length),readFileSync(file))
 }
-for(const f of ['/index.html','/app.js','/worklet.js','/lune/layers.json','/lune/hall.wav','/physical.wasm']){
+for(const f of ['/index.html','/app.js','/worklet.js','/lune.bin','/lune.wasm','/mechanism.wasm','/physical.wasm']){
   assert(files.has(f),'Missing '+f+'. Build the site before testing.')
 }
+assert(![...files.keys()].some(f=>f.startsWith('/lune/')),'Retired bank assets in release')
 const report={started:new Date().toISOString(),sha256:Object.fromEntries([...files].map(([f,b])=>[f,digest(b)])),runs:[]}
 if(portable)report.portable=digest(readFileSync(portable))
 const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.wasm':'application/wasm',
@@ -68,7 +69,7 @@ const midi=writeMidi({header:{format:0,numTracks:1,ticksPerBeat:480},tracks:[[
   {deltaTime:0,type:'endOfTrack'}
 ]]})
 
-// The MIDI fixture lasts exactly 2 s. The Lune II bank adds 5 s of release.
+// The MIDI fixture lasts exactly 2 s. The Lune Physical solver adds 5 s of release.
 function inspectWave(bytes){
   assert.equal(bytes.toString('ascii',0,4),'RIFF')
   assert.equal(bytes.readUInt32LE(4),bytes.length-8)
@@ -84,7 +85,7 @@ function inspectWave(bytes){
   assert.equal(bytes.toString('ascii',36,40),'data')
   assert.equal(bytes.readUInt32LE(40),bytes.length-44)
   const frames=(bytes.length-44)/4
-  assert(frames===7*rate,'unexpected Lune II WAV duration')
+  assert(frames===7*rate,'unexpected Lune Physical WAV duration')
   let left=0,right=0,side=0,peak=0
   for(let i=44;i<bytes.length;i+=4){
     const l=bytes.readInt16LE(i)/32768,r=bytes.readInt16LE(i+2)/32768
@@ -106,6 +107,7 @@ async function exercise(browser,origin,mobile){
     serviceWorkers:'block',reducedMotion:'reduce'})
   await ctx.route('**/*',r=>{
     const url=new URL(r.request().url())
+    if(url.pathname.startsWith('/lune/')){run.errors.push(url.pathname);return r.abort()}
     if(portable&&(url.protocol==='blob:'||url.protocol==='file:'&&url.pathname===portable.pathname))return r.continue()
     if((url.origin===origin&&['http:','blob:'].includes(url.protocol))||url.protocol==='data:')return r.continue()
     run.outbound.push(url.origin);return r.abort()
@@ -237,7 +239,10 @@ async function exercise(browser,origin,mobile){
     assert.equal(await loc('#venue').inputValue(),'dry')
     await loc('#room').fill('30')
     assert.equal(await loc('#venue').inputValue(),'0')
-    await loc('#actionNoise').fill('0')
+    await loc('#voice').fill('50')
+    assert.equal(await text('voiceValue'),'Brighter 50%')
+    await loc('#actionNoise').fill('50')
+    assert.equal(await text('actionNoiseValue'),'50%')
     await loc('#tempo').press('ArrowLeft')
     assert.equal(await text('tempoValue'),'95%')
     assert(Math.abs((await duration())*.95-length)<.015)
@@ -248,7 +253,9 @@ async function exercise(browser,origin,mobile){
     }
     await click('#defaults')
     assert.equal(await text('tempoValue'),'100%')
-    assert.equal(await text('voiceValue'),'Lune II')
+    assert.equal(await text('voiceValue'),'Lune Physical')
+    assert.equal(await loc('select#engine').count(),0)
+    assert.equal(await loc('output#engine').textContent(),'Lune Physical')
     assert.equal(await text('roomValue'),'100%')
     assert.equal(await text('actionNoiseValue'),'0%')
     assert.equal(await text('depthValue'),'10%')
@@ -257,7 +264,7 @@ async function exercise(browser,origin,mobile){
     await click('#settings [data-close]')
     step('live mid-phrase playback')
     await play()
-    assert.equal(await loc('body').getAttribute('data-lune'),'keyboard')
+    assert.equal(await loc('body').getAttribute('data-lune'),'physical')
     await pause()
     await click('#play')
     await click('#play')
@@ -477,7 +484,7 @@ try{
     assert.equal(await page.locator('#space').getAttribute('data-pose'),'keys')
     assert.equal(await page.locator('#title').textContent(),'Vesper Bells')
     assert.equal(Number(await page.locator('#seek').inputValue()),26)
-    assert.equal(await page.inputValue('#engine'),'physical')
+    assert.equal(await page.textContent('output#engine'),'Lune Physical')
     await page.click('#play')
     await page.waitForFunction(()=>document.body.dataset.seekMode==='prepared'&&+document.querySelector('#seek').value>26.4)
     await page.click('#play')

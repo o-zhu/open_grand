@@ -84,6 +84,7 @@ try{
   const locations=new Set(),network=[]
   page.on('request',req=>{
     const url=new URL(req.url())
+    if(url.pathname.startsWith('/lune/'))errors.push(url.pathname)
     if(url.protocol==='http:'||url.protocol==='https:')network.push(url.href)
     if(url.protocol!=='data:')locations.add(url.pathname)
   })
@@ -149,6 +150,7 @@ try{
   await page.waitForTimeout(370)
   assert.notEqual((await page.evaluate(signal)).signature,first.signature)
   assert.equal(await $('body').getAttribute('data-playing'),'true')
+  assert.equal(await $('body').getAttribute('data-lune'),'physical')
   await snap('replay')
   await click('#envelope')
   const seek=$('#seek')

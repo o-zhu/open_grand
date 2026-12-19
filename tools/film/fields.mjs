@@ -3,7 +3,8 @@
 // selected attacks so that the nodal lines survive at video frame rates.
 import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {capture,magnitude,performanceAtSource} from './plate-samples.mjs'
+import {capture,magnitude} from './plate-samples.mjs'
+import {performanceAtSource} from './source.mjs'
 import {frames,tracks,pivot,fps,filmScore} from './timeline.mjs'
 
 const points=106*72, dt=1/fps

@@ -1,5 +1,9 @@
 # From hammer contact to stereo sound
 
+This page covers the mechanical study in **Inside the sound**.
+See [Lune Physical](engines.md) for the playable instrument and
+[the all-key report](lune/) for its calibration measurements.
+
 In **Inside the sound**, choose **A♭4 · repeats**, **Dry piano** and
 **Sustain → Off**. Listen to **Full piano**, then **String tone** and
 **Open strings**. Repeat with **Full** sustain. Keep the touch fixed.

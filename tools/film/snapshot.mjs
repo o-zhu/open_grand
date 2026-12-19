@@ -5,7 +5,8 @@ import {createHash} from 'node:crypto'
 import {build} from 'esbuild'
 import {chromium} from 'playwright-core'
 import {repertoire} from '../../src/score/score.mjs'
-import {capture,magnitude,performanceAtSource} from './plate-samples.mjs'
+import {capture,magnitude} from './plate-samples.mjs'
+import {performanceAtSource} from './source.mjs'
 
 const [piece,seconds]=process.argv.slice(2)
 const ids=repertoire.map(x=>x.id)

@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {server} from '../tools/serve.mjs'
 import {offline} from '../src/audio/offline.mjs'
-import {scale} from '../src/audio/scale.mjs'
+import {scale,blows} from '../src/audio/scale.mjs'
 import {plan,concertPreset as settings} from '../src/audio/sequence.mjs'
 import {writeMidi} from 'midi-file'
 import {readMidi} from '../src/score/midi.mjs'
@@ -26,7 +26,9 @@ const browser=await (apple?webkit.launch():chromium.launch({channel:'chrome'}))
 const issues=[]
 const digest=buffer=>createHash('sha256').update(Buffer.from(buffer)).digest('hex')
 const results={engine:tag,version:browser.version(),sizes:[],exports:[],issues}
-const module=new WebAssembly.Module(fs.readFileSync('dist/physical.wasm'))
+const module=new WebAssembly.Module(fs.readFileSync('dist/mechanism.wasm'))
+const lune={code:new WebAssembly.Module(fs.readFileSync('dist/lune.wasm')),
+  parameters:Uint8Array.from(fs.readFileSync('dist/lune.bin')).buffer,blows}
 laboratory(module).voicing(settings.voice)
 async function open(width){
   const mobile=width<720
@@ -36,6 +38,7 @@ async function open(width){
   p.on('console',e=>{if(e.type()==='error')issues.push(e.text().slice(0,160))})
   await ctx.route('**/*',r=>{
     const u=new URL(r.request().url())
+    if(u.pathname.startsWith('/lune/')){issues.push(u.pathname);return r.abort()}
     if(portable&&(u.protocol==='blob:'||u.protocol==='file:'&&u.pathname===portable.pathname))return r.continue()
     if(u.origin===origin||u.protocol==='data:')return r.continue()
     issues.push(u.origin);return r.abort()
@@ -156,14 +159,14 @@ async function download(){
   await p.goto((portable?.href??origin+'/')+'?engine=physical&piece=bells')
   await p.locator('#title').filter({hasText:'Vesper Bells'}).waitFor()
   await p.click('#sound')
-  assert.equal(await p.locator('#engine').inputValue(),'physical')
-  const exportWav=async(label,events,duration,held={64:settings.sustain})=>{
+  assert.equal(await p.textContent('output#engine'),'Lune Physical')
+  const exportWav=async(label,events,duration,held={64:settings.sustain},value=settings)=>{
     const [item]=await Promise.all([p.waitForEvent('download',{timeout:90000}),p.click('#save')])
     const path=dir+'/'+label+'.wav'
     await item.saveAs(path)
     await p.locator('#save').filter({hasText:'Export WAV'}).waitFor()
     const file=fs.readFileSync(path)
-    const {buffer}=offline({module,scale,events,duration:duration+2,value:settings,held})
+    const {buffer}=offline({module,scale,lune,events,duration:duration+5,value,held})
     const record={label,bytes:file.length,sha256:digest(file),node:digest(buffer)}
     const ref=Buffer.from(buffer)
     assert.equal(file.length,ref.length)
@@ -180,13 +183,15 @@ async function download(){
   }
   const bells=plan(JSON.parse(fs.readFileSync('private/lab/bells.json')))
   await exportWav('bells',bells.events,bells.duration)
-  await p.locator('#sustainDepth').fill('50')
-  await p.locator('#depthValue').filter({hasText:'50%'}).waitFor()
+  // Keep the manual floor below CC64=40 so the half-pedal release is
+  // audible. A floor of 50% lifts the dampers throughout this fixture.
+  await p.locator('#sustainDepth').fill('20')
+  await p.locator('#depthValue').filter({hasText:'20%'}).waitFor()
   await p.screenshot({path:dir+'/settings.png'})
   await p.click('#settings [data-close]')
   const bytes=writeMidi({header:{format:0,ticksPerBeat:480},tracks:[[
     {type:'controller',deltaTime:0,controllerType:64,value:69,channel:0},
-    {type:'noteOn',channel:0,deltaTime:0,noteNumber:55,velocity:65},
+    {type:'noteOn',channel:0,deltaTime:0,noteNumber:55,velocity:88},
     {type:'noteOff',channel:0,deltaTime:240,noteNumber:55,velocity:0},
     {type:'controller',deltaTime:600,controllerType:64,value:40,channel:0},
     {type:'controller',deltaTime:500,controllerType:64,value:0,channel:0},
@@ -199,12 +204,28 @@ async function download(){
   for(const continuous of [false,true]){
     if(continuous)await p.locator('#continuous').check()
     const song=plan(midi,1,continuous)
-    await exportWav(continuous?'continuous':'switch',song.events,song.duration,{64:.5})
+    await exportWav(continuous?'continuous':'switch',song.events,song.duration,{64:.2})
+  }
+  assert.notEqual(results.exports.at(-1).sha256,results.exports.at(-2).sha256)
+  const continuous=plan(midi,1,true)
+  // A full bright setting moves velocity 88 into the highest hammer layer.
+  for(const [control,options] of [['voice',{voice:1}],['actionNoise',{voice:1,mechanical:1}]]){
+    await p.locator('#'+control).fill('100')
+    await exportWav(control,continuous.events,continuous.duration,{64:.2},{...settings,...options})
+    assert.notEqual(results.exports.at(-1).sha256,results.exports.at(-2).sha256)
+  }
+  await p.click('#defaults')
+  await p.click('#soft')
+  const switched=plan(midi)
+  for(const concert of [false,true]){
+    const stop=concert?'concert':'factory'
+    await p.selectOption('#stopType',stop)
+    await exportWav(stop,switched.events,switched.duration,{64:settings.sustain,67:1},{...settings,concert})
   }
   assert.notEqual(results.exports.at(-1).sha256,results.exports.at(-2).sha256)
   await p.click('#defaults')
-  assert.equal(await p.locator('#engine').inputValue(),'lune')
-  assert.equal(await p.locator('#voiceValue').textContent(),'Lune II')
+  assert.equal(await p.textContent('output#engine'),'Lune Physical')
+  assert.equal(await p.locator('#voiceValue').textContent(),'Lune Physical')
   assert.equal(await p.locator('#sustainDepth').inputValue(),String(100*settings.sustain))
   assert.equal(await p.locator('#room').inputValue(),String(100*settings.mix))
   assert.equal(await p.locator('#continuous').isChecked(),false)

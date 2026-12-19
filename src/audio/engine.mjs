@@ -1,12 +1,15 @@
+import {Lune} from './lune.mjs'
 import {makeDSP} from './voicing.mjs'
 import {HIT,KEY,UP,PEDAL,settings} from './sequence.mjs'
 import fit from './model.json' with {type:'json'}
 
 // One sample clock for the AudioWorklet, local fallback, WAV and tests.
 export class Engine {
-  constructor(module,scale,rate,params=fit){
+  constructor(module,scale,rate,params=fit,lune=null){
     this.rate=rate
+    this.lune=lune?new Lune(lune,rate):null
     this.synth=makeDSP(module,scale,rate,params)
+    this.watching=false
     this.keys=new Uint8Array(128)
     this.scorePedals=new Float32Array(128)
     this.pedals=new Float32Array(128)
@@ -16,17 +19,53 @@ export class Engine {
     this.apply(settings)
     this.clear()
   }
-  apply({mix,mechanical,gain,lune=false,hall=settings.hall,concert=settings.concert,voice=settings.voice},live=false){
+  apply({mix,mechanical,gain,hall=settings.hall,concert=settings.concert,voice=settings.voice},live=false){
     const {d}=this.synth
-    // The same running model drives both displays. Lune II adds only the
-    // mechanical tap to its own audio. Switching back restores all five.
-    const sound=lune?0:1
+    const wasActive=this.active
+    this.mechanical=mechanical
+    this.lune?.apply({mix,hall,gain,voice,concert},live)
+    // Keep the mechanism available for contact studies and plate motion.
+    const sound=this.lune?0:1
+    if(this.lune)mix=0
     d.layers(sound,sound,1,sound,sound)
     d.spaceType(+hall)
     d.shiftStop(+concert)
     d.voicing(voice)
     if(live)d.liveControls(mix,mechanical,gain)
     else d.controls(mix,mechanical,gain)
+    if(!wasActive&&this.active&&this.clock)this.wakeMechanics()
+  }
+  // The full mechanical study is needed for the live soundboard and
+  // optional action noise. Avoid a second audio-rate solve at other times.
+  get active(){return !this.lune||this.watching||this.mechanical>0}
+  watch(enabled){
+    const wasActive=this.active
+    this.watching=!!enabled
+    if(!wasActive&&this.active&&this.clock)this.wakeMechanics()
+  }
+  wakeMechanics(){
+    const {d}=this.synth
+    d.reset()
+    for(const cc of [64,67])d.pedal(cc,Math.max(this.pedals[cc],this.scorePedals[cc]))
+    d.settleTray()
+    for(let m=21;m<=108;m++){
+      if(this.keys[m])d.down(m-21)
+      // Never replay a mechanical attack when enabling action noise.
+      const v=this.mechanical?0:this.lune.w.motion(m)
+      if(v){
+        d.hit(m-21,this.lune.blows[v])
+        if(!this.keys[m])d.up(m-21)
+      }
+    }
+    d.pedal(66,Math.max(this.pedals[66],this.scorePedals[66]))
+  }
+  block(size){
+    const {d,L,R}=this.synth
+    if(this.active)d.render(size)
+    this.lune?.render(L,R,size,this.mechanical)
+  }
+  quiet(){
+    return (!this.lune||(!this.lune.w.ringing()&&this.lune.silence>this.rate*.16))&&(!this.active||this.synth.d.quiet())
   }
   clear(transition=false){
     const {d,L,R}=this.synth
@@ -34,14 +73,18 @@ export class Engine {
     this.fadeIn=0
     // Decay the old state for seven milliseconds under a seek/pause.
     if(transition&&this.clock){
-      d.render(this.fade)
       this.cross=0
-      for(let i=0;i<this.fade;i++){
-        const a=i/this.fade,w=1-a*a*(3-2*a)
-        this.tailL[i]=L[i]*w;this.tailR[i]=R[i]*w
+      for(let i=0;i<this.fade;){
+        const size=Math.min(this.fade-i,128)
+        this.block(size)
+        for(let j=0;j<size;j++,i++){
+          const a=i/this.fade,w=1-a*a*(3-2*a)
+          this.tailL[i]=L[j]*w;this.tailR[i]=R[j]*w
+        }
       }
     }
     d.reset()
+    if(this.lune){this.lune.w.reset();this.lune.silence=0}
     this.origin=this.clock=this.index=0
     this.scorePedals.fill(0)
     this.keys.fill(0)
@@ -49,9 +92,13 @@ export class Engine {
     this.live=[]
     if(!transition)this.pedals.fill(0)
     else{
-      for(const k of [64,66,67])d.pedal(k,this.pedals[k])
+      for(const k of [64,66,67])this.pedal(k,this.pedals[k])
       d.settleTray()
     }
+  }
+  pedal(cc,value){
+    this.synth.d.pedal(cc,value)
+    this.lune?.event(PEDAL,cc,value)
   }
   scheduleFrom(events,at=0,state=null,manual){
     // A pedal can be set before the first audio callback, or change while
@@ -60,14 +107,17 @@ export class Engine {
     this.clear(true)
     this.origin=this.clock=Math.round(at*this.rate)
     this.schedule=events
-    if(state&&state.rate===this.rate&&state.memory.byteLength===this.synth.d.memory.buffer.byteLength){
+    if(state&&state.rate===this.rate&&state.memory.byteLength===this.synth.d.memory.buffer.byteLength&&
+       (!this.lune||state.luneMemory?.byteLength===this.lune.w.memory.buffer.byteLength)){
       // A transient, same-module snapshot from our dedicated worker.
       // The C engine uses a fixed-size memory and no external allocations.
       // Keep the host-side playhead, pedal ownership and event cursor in sync.
       new Uint8Array(this.synth.d.memory.buffer).set(new Uint8Array(state.memory))
+      if(this.lune)new Uint8Array(this.lune.w.memory.buffer).set(new Uint8Array(state.luneMemory))
       this.clock=state.clock;this.origin=state.origin;this.index=state.index
       this.keys.set(state.keys);this.scorePedals.set(state.scorePedals)
       this.pedals.set(state.pedals)
+      if(this.lune&&this.active&&!state.active)this.wakeMechanics()
       if(manual)for(const cc of [64,66,67])this.accept([0,PEDAL,cc,+manual[cc]||0],true)
       this.fadeIn=this.fade
       return
@@ -92,44 +142,53 @@ export class Engine {
       }
     }
     const d=this.synth.d
-    for(const k of [64,67])d.pedal(k,Math.max(this.pedals[k],this.scorePedals[k]))
+    for(const k of [64,67])this.pedal(k,Math.max(this.pedals[k],this.scorePedals[k]))
     d.settleTray()
     if(this.scorePedals[66]){
       for(const [m,[t,v]] of latched){
+        this.lune?.event(HIT,m,v*Math.max(.16,.62*Math.exp(-(at-t)*.44)))
         d.hit(m-21,v*Math.max(.16,.62*Math.exp(-(at-t)*.44)))
         tails.delete(m)
       }
-      d.pedal(66,1)
-      for(const m of latched.keys())if(!held.has(m))d.up(m-21)
+      this.pedal(66,1)
+      for(const m of latched.keys())if(!held.has(m)){d.up(m-21);this.lune?.event(UP,m,0)}
     }
     for(const [n,[t,v]] of tails)if(at-t<2.4){
+      this.lune?.event(HIT,n,v*.34*Math.exp(-(at-t)*.92));this.lune?.event(UP,n,0)
       d.hit(n-21,v*.34*Math.exp(-(at-t)*.92));d.up(n-21)
     }
     for(const [n,[t,v]] of held) {
       this.keys[n]=1
-      if(!latched.has(n))d.hit(n-21,v*Math.max(.23,.76*Math.exp(-(at-t)*.38)))
+      if(!latched.has(n)){
+        const speed=v*Math.max(.23,.76*Math.exp(-(at-t)*.38))
+        d.hit(n-21,speed)
+        this.lune?.event(HIT,n,speed)
+      }
     }
   }
-  send(events){
+  send(events,source='keys'){
+    const owner=source==='midi'?4:source==='original'?8:2
     const t=this.clock/this.rate
     for(const [offset,type,n,v,bottom,caught,checkSpeed] of events){
       // A new gesture supersedes future releases of an older live gesture.
-      if(type===KEY)this.live=this.live.filter(e=>e[2]!==n||e[1]===PEDAL)
-      this.live.push([offset+t,type,n,v,bottom,caught,checkSpeed])
+      if(type===KEY)this.live=this.live.filter(e=>e[7]!==owner||e[2]!==n||e[1]===PEDAL)
+      this.live.push([offset+t,type,n,v,bottom,caught,checkSpeed,owner])
     }
     this.live.sort((a,b)=>a[0]-b[0])
   }
-  accept([,type,n,v,bottom,caught,checkSpeed],live){
+  accept([,type,n,v,bottom,caught,checkSpeed,owner=2],live){
     const {d}=this.synth
     if(type===PEDAL){
       if(live)this.pedals[n]=v
       else this.scorePedals[n]=v
-      d.pedal(n,Math.max(this.scorePedals[n],this.pedals[n]))
+      this.pedal(n,Math.max(this.scorePedals[n],this.pedals[n]))
       return
     }
-    const bit=live?2:1
+    const bit=live?owner:1
     if(type===KEY||type===HIT){
       this.keys[n]|=bit
+      this.lune?.event(type,n,v,bit===4)
+      if(!this.active)return
       if(type===KEY)d.down(n-21)
       else {
         d.hit(n-21,v)
@@ -138,7 +197,10 @@ export class Engine {
       }
     }else if(type===UP){
       this.keys[n]&=~bit
-      if(!this.keys[n])d.up(n-21)
+      if(!this.keys[n]){
+        if(this.active)d.up(n-21)
+        this.lune?.event(UP,n,0)
+      }
     }
   }
   energy(array){
@@ -146,7 +208,7 @@ export class Engine {
     return array
   }
   render(left,right,offset=0,n=left.length){
-    const {d,L,R}=this.synth
+    const {L,R}=this.synth
     const last=offset+n
     while(offset<last){
       const s=this.schedule[this.index],q=this.live[0]
@@ -161,7 +223,7 @@ export class Engine {
         if(live)this.live.shift();else this.index++
         continue
       }
-      d.render(size)
+      this.block(size)
       for(let i=0;i<size;i++){
         let weight=1
         if(this.fadeIn){

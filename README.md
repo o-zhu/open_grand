@@ -16,6 +16,11 @@ Click the title to choose Debussy, Bach, Chopin, Mendelssohn or *Vesper Bells*, 
 
 **Import MIDI** accepts standard MIDI, MusicXML and compressed MXL. You can also drop a file onto the piano. **Export FLAC** saves one complete performance at 24-bit, 48 kHz stereo. Files are processed locally. **Sound** also has live MIDI input and stereo WAV export.
 
+With a MIDI keyboard connected, **Sound → MIDI touch**
+offers **Balanced** (default), **Gentle** for a lighter response, **Linear**
+for the incoming velocities and **Original · bypass** for the same touch response
+as the score. This setting affects only notes played on that controller.
+
 | Control | What it does |
 | --- | --- |
 | Drag · scroll or pinch · right-drag | Orbit · zoom · pan |
@@ -28,22 +33,24 @@ Click the title to choose Debussy, Bach, Chopin, Mendelssohn or *Vesper Bells*, 
 
 *From the [launch film](docs/film.md). Short exposures reveal the [patterns that form during an attack](docs/board.md#one-attack-at-a-time).*
 
-## Two ways to listen
+## Lune Physical
 
-**Lune II · Live** is the default. The browser loads one reusable instrument made with revoiced [bitKlavier Grand](https://bitklavier.com/the-bitklavier-grand/) samples from Princeton. It plays the featured music, your MIDI and live keys note by note. Once the instrument and score are ready, playback can continue without a connection. The soundboard simulation follows the same performance in parallel.
+Every score, live key and export uses **Lune Physical**. Each hammer strike excites a set of damped vibrations. The strings exchange energy through a shared bridge, the dampers change the decay, and a simulated hall carries the sound to the listener. This runs in real time in the browser without piano samples, a recorded room response or streamed performances. Choose **Dry piano** in Sound to hear the instrument alone.
 
-For the previous prepared sound, choose **Sound → Lune II · Studio**. It streams the five featured performances at matching settings. Other settings and imported music use the live bank.
+We fitted the model to the previous desktop Lune II Live sound. Across all 88 keys at five calibration velocities, median absolute level error was **0.007 dB at attack** and **0.013 dB with the key held**. Median error in the level change after pedal lift was **0.056 dB** on the 71 keys with dampers. The highest 17 keys are natural-decay controls. These measurements describe the dry fit at the calibration points. They do not establish perceptual equivalence.
 
-**[Physical model](https://open-grand.zhuou557737.chatgpt.site/?engine=physical&vibrations=1)** computes the hammer strike, strings, sympathetic vibration, bridge loading and soundboard motion in WebAssembly. The live map reads 176 coordinates from the solver that produces the audio. In **Sound**, switch engines during a passage to compare them. Choose **Dry piano** to hear the instrument without the room.
+[![Attack, held key and pedal release errors across the keyboard](docs/lune/Lune-Physical-fit.png)](docs/lune/Lune-Physical-fit.pdf)
 
-The [performance studies](docs/music.md) estimate timing, dynamics and pedaling from listening references. All music you hear comes from Open Grand. The reference videos and concert recordings are excluded. The [methods page](https://open-grand.zhuou557737.chatgpt.site/methods.html) separates measured results, fitted parameters and modeling assumptions.
+[One-page PDF](docs/lune/Lune-Physical-fit.pdf) · [Measurements and reproduction](docs/lune/) · [How the solver works](docs/engines.md) · [Archived engines](https://github.com/o-zhu/open_grand/tree/archive/pre-lune-physical)
+
+The [performance studies](docs/music.md) estimate timing, dynamics and pedaling from listening references. The motion, force and live soundboard displays use the same event clock as the sound. The [mechanical study](https://open-grand.zhuou557737.chatgpt.site/methods.html) lets you isolate the contributions to a modeled strike.
 
 ## Run locally
 
-Use Node.js 22.22 or later with npm. The repository includes the geometry, WebAssembly and audio. Allow about 370 MiB for the checkout, plus dependencies and build output. Regular Git handles every file.
+Use Node.js 22.22 or later with npm. The repository includes geometry, WebAssembly and fitted parameters. A shallow clone skips the retired audio assets in Git history.
 
 ```sh
-git clone https://github.com/o-zhu/open_grand.git
+git clone --depth 1 https://github.com/o-zhu/open_grand.git
 cd open_grand
 npm ci
 npm run dev
@@ -55,11 +62,11 @@ Open [127.0.0.1:4859](http://127.0.0.1:4859/). Use a recent desktop browser with
 | --- | --- |
 | `npm run build` | Static site in `dist/`, ready to host over HTTPS |
 | `npm start` | Serve an existing build on loopback |
-| `npm run portable` | One self-contained `outputs/Open Grand.html`, about 486 MiB |
+| `npm run portable` | One self-contained `outputs/Open Grand.html`, about 20 MiB |
 | `npm run midi` | Five reconstructed MIDI files, notices and checksums in `outputs/MIDI/` |
 | `npm test` | Core mechanics, geometry, playback and solver checks |
 
-The offline file can take a while to open. For development, the local server loads assets on demand. See [building and testing](CONTRIBUTING.md) for browser tests, optional tools and smaller deployments.
+The offline file includes all six scores and runs without a server. See [building and testing](CONTRIBUTING.md) for browser tests, optional tools and smaller deployments.
 
 ## Inside the instrument
 
@@ -68,7 +75,7 @@ The offline file can take a while to open. For development, the local server loa
 | [3D instrument](docs/instrument.md) | Case, plate, scale, action assembly, lighting and geometry checks |
 | [Action](docs/action.md) | Touch, escapement, repetition, damping and the force experiment |
 | [Acoustics](docs/acoustics.md) · [Soundboard](docs/board.md) | Contact, vibrating wires, coupled modes, radiation and validation limits |
-| [Engines](docs/engines.md) · [Music](docs/music.md) | MIDI, samples, score following, seeking, room and export |
+| [Engines](docs/engines.md) · [Music](docs/music.md) | Modal synthesis, MIDI, score following, seeking, room and export |
 | [Validation](docs/validation.md) · [Calibration data](docs/calibration.json) | Numerical checks and the comparison with recorded notes and chords |
 | [Making the launch film](docs/film.md) | Render the same moving instrument from the score clock |
 
@@ -80,4 +87,4 @@ Open Grand is free to play. If you’ve enjoyed it, you can [leave Oliver Zhu a 
 
 Open Grand grew out of three days of work across several chats. GPT-6.3 Astra in Persistent mode built most of the instrument. Human direction, visual review and repeated listening comparisons shaped the geometry, tone and performances.
 
-The original project code and documentation are released under the [MIT License](LICENSE). Keep the [third-party notices](NOTICE.txt) and [score credits](assets/score/NOTICE.txt) with redistributions. Piano recordings and room responses, including their adaptations here, carry [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) attribution requirements. Editions, fonts and software have their own terms. See the [asset guide](docs/credits.md).
+The original project code and documentation are released under the [MIT License](LICENSE). Keep the [third-party notices](NOTICE.txt) and [score credits](assets/score/NOTICE.txt) with redistributions. The piano and room references used for calibration, including their adaptations here, carry [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) attribution requirements. Editions, fonts and software have their own terms. See the [asset guide](docs/credits.md).

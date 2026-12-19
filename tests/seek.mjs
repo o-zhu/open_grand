@@ -1,10 +1,12 @@
 import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'
-import {scale} from '../src/audio/scale.mjs'
+import {scale,blows} from '../src/audio/scale.mjs'
 import {Engine} from '../src/audio/engine.mjs'
 import {prepareSeek} from '../src/audio/seek.mjs'
 import {settings,plan} from '../src/audio/sequence.mjs'
 const module=new WebAssembly.Module(readFileSync('src/audio/physical.wasm'))
+const physical={code:new WebAssembly.Module(readFileSync('src/audio/lune.wasm')),
+  parameters:readFileSync('src/audio/lune.bin'),blows}
 const score={notes:[
   {midi:45,time:0,duration:1,velocity:43},
   {midi:58,time:.37,duration:.64,velocity:81},
@@ -19,21 +21,21 @@ const score={notes:[
 ]}
 const {events}=plan(score)
 const report={cases:0,frames:0,maxError:0,maxOffsetMs:0}
-for(const rate of [44100,48000,96000]){
+for(const lune of [undefined,physical])for(const rate of [44100,48000,96000]){
   for(const start of [1.34,2.3135,3.226,5.212]){
     const held={67:1,64:.23},value={...settings,concert:rate===48000}
-    const state=prepareSeek({module,scale,rate,events,start,value,held})
+    const state=prepareSeek({module,scale,lune,rate,events,start,value,held})
     assert(state.clock<=start*rate&&start*rate-state.clock<128)
     report.maxOffsetMs=Math.max(report.maxOffsetMs,1000*(start-state.clock/rate))
     const length=16384,offset=state.clock-state.origin
-    const direct=new Engine(module,scale,rate)
+    const direct=new Engine(module,scale,rate,undefined,lune)
     direct.apply(value)
     direct.pedals[64]=held[64];direct.pedals[67]=held[67]
     direct.scheduleFrom(events,state.origin/rate)
     const a=new Float32Array(offset+length),b=new Float32Array(a.length)
     direct.render(a,b)
-    const seek=new Engine(module,scale,rate)
-    const copy=structuredClone(state,{transfer:[state.memory]})
+    const seek=new Engine(module,scale,rate,undefined,lune)
+    const copy=structuredClone(state,{transfer:[state.memory,state.luneMemory].filter(Boolean)})
     seek.scheduleFrom(events,start,copy)
     seek.apply(value)
     const l=new Float32Array(length),r=new Float32Array(length)

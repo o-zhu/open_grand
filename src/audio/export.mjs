@@ -5,7 +5,7 @@ self.onmessage=async({data})=>{
   try{
     if(data.seek){
       const state=prepareSeek(data)
-      self.postMessage(state,[state.memory])
+      self.postMessage(state,[state.memory,state.luneMemory].filter(Boolean))
       return
     }
     self.postMessage(await physicalWave(data,done=>self.postMessage({done})))

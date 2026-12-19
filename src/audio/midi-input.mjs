@@ -1,3 +1,12 @@
+// Lower the middle of the controller range without losing pianissimo,
+// fortissimo or Note On with velocity zero (Note Off).
+export function midiVelocity(v,touch){
+  const dip=touch==='gentle'?18:touch==='balanced'?9:0
+  if(!dip||!v)return v
+  const x=(v-1)/126
+  return Math.round(v-4*dip*x*(1-x))
+}
+
 // Web MIDI exposes every endpoint, including virtual and split keyboards.
 // Only the last owner of a pitch can put its damper back down.
 export function midiInput(access,{press,release,pedal,connected}){

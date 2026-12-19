@@ -26,7 +26,7 @@ async function entry(name,files,workers,expected){
   const source=text(name+'.js')
   let reads=0,urls=0
   const code=source.replace(/\bfetch\("(\.\/[^"]+)"/g,(all,key)=>{
-    assert(['./physical.wasm','./score/','./instrument/'].includes(key))
+    assert(['./physical.wasm','./mechanism.wasm','./lune.wasm','./lune.bin','./score/','./instrument/'].includes(key))
     reads++
     return 'instrumentAsset('+js(key)
   }).replace(/\b(new Worker|addModule)\("\.\/([a-z]+\.js)"(,\{type:"module"\})?/g,(all,fn,key,options)=>{
@@ -67,11 +67,11 @@ async function entry(name,files,workers,expected){
 // workers are self-contained, so load them as strict classic scripts.
 // Use an inline JavaScript URL for the worklet's distinct module loader.
 const classic=script=>'(()=>{"use strict";\n'+script+'\n})()'
-const app=await entry('app',['physical.wasm',...art,...music],
+const app=await entry('app',['mechanism.wasm','lune.wasm','lune.bin',...art,...music],
   {'worklet.js':data('text/javascript','worklet.js'),
     'field.js':classic(text('field.js')),
     'flac.js':classic(text('flac.js')),
-    'export.js':classic(text('export.js'))},[3,5])
+    'export.js':classic(text('export.js'))},[5,4])
 const audition=await entry('audition',['physical.wasm'],{},[1,0])
 const methods=await entry('methods',[],{'audition.js':classic(audition)},[0,1])
 
@@ -114,7 +114,6 @@ async function launch(){
   document.head.append(sheet)
   document.querySelector('#startup').remove()
   if(!inside)document.body.dataset.view='piano'
-  const pianoFiles=new Map(Array.from(document.querySelectorAll('script[id^="lune-"]'),el=>[el.id,el]))
   document.body.innerHTML=v.body
   for(const link of document.querySelectorAll('[data-attachment]')){
     const name=link.dataset.attachment,[type,content]=texts[name]
@@ -126,11 +125,6 @@ async function launch(){
     const raw=atob(str), out=new Uint8Array(raw.length)
     for(let i=0;i<out.length;i++)out[i]=raw.charCodeAt(i)
     return out
-  }
-  globalThis.luneRead=async name=>{
-    const el=pianoFiles.get('lune-'+name)
-    if(!el)throw Error('Missing Lune II audio asset')
-    return decode(el.textContent).buffer
   }
   const packed=new Blob([decode(v.code)])
   const script=new Response(packed.stream().pipeThrough(new DecompressionStream('gzip')))
@@ -154,17 +148,9 @@ const html='<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'+
 const footer='<script>('+launch.toString()+')().catch(e=>{console.error(e);document.body.textContent="Please open Open Grand in a recent desktop browser with WebAssembly and Web Audio."})</script></body></html>\n'
 mkdirSync('outputs',{recursive:true})
 const out='outputs/Open Grand.html'
-// Keep each FLAC segment in its own inert element. Writing the long
-// performance one segment at a time also keeps the build below V8's
-// maximum string length.
 const tmp=out+'.tmp'
 writeFileSync(tmp,html)
-let bytes=Buffer.byteLength(html)
-for(const name of readdirSync('dist/lune').sort()){
-  const raw='<script type="application/octet-stream" id="lune-'+name+'">'+b64('lune/'+name)+'</script>'
-  appendFileSync(tmp,raw)
-  bytes+=Buffer.byteLength(raw)
-}
+const bytes=Buffer.byteLength(html)
 appendFileSync(tmp,footer)
 renameSync(tmp,out)
 console.log(out,bytes+Buffer.byteLength(footer),'bytes')

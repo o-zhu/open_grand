@@ -1,9 +1,9 @@
-// Export exactly the event streams that drive the featured Lune II renders.
+// Export exactly the event streams that drive the featured performances.
 import {mkdirSync,readFileSync,writeFileSync,copyFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {repertoire} from '../src/score/score.mjs'
 import {readMidi} from '../src/score/midi.mjs'
-import concerts from '../src/audio/concerts.json' with {type:'json'}
+import studies from '../src/score/studies.json' with {type:'json'}
 
 const target='outputs/MIDI'
 mkdirSync(target,{recursive:true})
@@ -16,11 +16,11 @@ const names={
 }
 const manifest=[]
 for(const {id,performanceID:study,composer,title,catalogue,file} of repertoire){
-  if(!concerts[study])continue
+  if(!study)continue
   const bytes=file.endsWith('.mid')?readFileSync('assets/score/'+file):
     Buffer.from(JSON.parse(readFileSync('src/score/'+study+'.json')).midi,'base64')
   const sha256=createHash('sha256').update(bytes).digest('hex')
-  if(sha256!==concerts[study].midiSha256)throw Error('Unmatched edition '+study)
+  if(sha256!==studies[study])throw Error('Unmatched edition '+study)
   const {notes,duration}=readMidi(bytes)
   const name=(names[study]||id)+'.mid'
   writeFileSync(target+'/'+name,bytes)

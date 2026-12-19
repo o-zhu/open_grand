@@ -10,6 +10,7 @@ try{
   const p=await browser.newPage({viewport:{width:1440,height:900}})
   p.setDefaultTimeout(18000)
   const errors=[]
+  p.on('request',r=>{if(new URL(r.url()).pathname.startsWith('/lune/'))errors.push(r.url())})
   p.on('pageerror',e=>errors.push(e.message))
   const url='http://127.0.0.1:'+site.address().port+'/'
   const click=id=>p.click('#'+id)
@@ -29,6 +30,7 @@ try{
   await end()
   await click('play')
   await beginning()
+  assert.equal(await p.getAttribute('body','data-lune'),'physical')
   assert.equal(await title(),'Prelude in E minor')
   await click('loop')
   assert.equal(await p.getAttribute('#loop','aria-pressed'),'true')
@@ -41,7 +43,9 @@ try{
   assert.equal(await p.getAttribute('body','data-playing'),'false')
   assert.equal(await title(),'Prelude in E minor')
   await click('loop')
-  await p.goto(url+'?piece=bells&engine=physical')
+  // Old links must still open the right score, without a legacy player.
+  await p.goto(url+'?piece=bells&engine=studio')
+  assert.equal(await p.textContent('output#engine'),'Lune Physical')
   await p.waitForSelector('#play:enabled')
   assert.equal(await title(),'Vesper Bells')
   await end()

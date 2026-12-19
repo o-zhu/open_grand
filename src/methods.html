@@ -24,7 +24,7 @@
   <div class="intro">
     <div><p class="kicker">Listening study &nbsp; / &nbsp; 01</p>
     <h1>Inside the <em>sound</em></h1></div>
-    <p>Play a chord or a single note. Listen for the attack of the hammer, the shimmer of the strings and the slower swell of the board. This page uses the physical model. Choose it under Sound in the piano to play the same model with MIDI.</p>
+    <p>Play a chord or a single note. Listen for the attack of the hammer, the shimmer of the strings and the slower swell of the board. This study isolates the parts of the mechanical simulation that drives the diagrams. The main piano uses Lune Physical for its sound.</p>
   </div>
   <div class="console">
     <div class="panel">
@@ -105,7 +105,7 @@
     <p>The comparison spans 30 pitches and 16 strengths at each pitch. The first fit used microphones near the lid and in the audience. The latest pass follows the sound at the rim and on the harp, with the simulated room switched off. These close microphones still pick up some room sound. Two strength layers at every pitch were kept out of the numerical fit.</p>
     <p>For chords, the model strikes several keys together. Its frequency balance was adjusted against 1,508 combinations built from individual recorded notes. The intervals, triads, sevenths and wider voicings cover four touch levels. These targets approximate the sound of a chord. They cannot capture the way the strings of a real piano interact during a performance.</p>
     <p>A further 1,275 combinations test softer chords, stronger chords and a melody above a soft accompaniment. The <a href="https://tuomaseerola.github.io/DCD/">Durham Chord Dataset</a> offers a separate comparison with 4,755 chords from a sampled piano at one playing strength.</p>
-    <p class="fine">The error table describes the close-microphone calibration of the physical model. Lune II · Live plays each note from edited piano samples in your browser. Lune II · Studio offers prepared stereo renders of the featured performances.</p>
+    <p class="fine">The table measures the mechanical study against close microphones. For the playing instrument, see the <a href="https://github.com/o-zhu/open_grand/blob/main/docs/lune/Lune-Physical-fit.png" target="_blank" rel="noopener">Lune Physical fit across all 88 keys</a>.</p>
     <div class="results">
       <div class="resulttop"><h3>Median error</h3><select id="subset" aria-label="Comparison group">
         <option value="combined">60 reserved notes</option><option value="soft">30 softer strikes</option><option value="strong">30 stronger strikes</option><option value="train">420 fitting notes</option><option value="all">All 480 notes</option>

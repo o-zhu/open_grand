@@ -38,18 +38,10 @@ function encoder(frames){
     }
   }
 }
-let stream
 self.onmessage=async({data})=>{
   try{
     await ready
-    if(data.events){
-      const blob=await physicalWave(data,done=>self.postMessage({done}),encoder)
-      self.postMessage(blob)
-    }else if(data.finish)self.postMessage(stream.finish())
-    else{
-      if(data.frames)stream=encoder(data.frames)
-      else stream.write(data.left,data.right,data.gain)
-      self.postMessage({accepted:true})
-    }
+    const blob=await physicalWave(data,done=>self.postMessage({done}),encoder)
+    self.postMessage(blob)
   }catch(error){self.postMessage({error:error.message||String(error)})}
 }

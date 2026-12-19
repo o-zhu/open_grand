@@ -90,9 +90,9 @@ try{
     const out=dir+'/'+name+'.part.mp4'
     if(!bench){
       assert(0<=first&&last<=frames&&first<last)
-      const credits='Open Grand · Lune II. Debussy and J. S. Bach, opening excerpts with a held final chord. Adapted samples from The bitKlavier Grand and room measurements from Detmold University of Music, CC BY 4.0. Fugue score after Kyle Rother, UCT. https://github.com/o-zhu/open_grand/blob/main/docs/film.md#film-credits'
+      const credits='Open Grand · Lune Physical. Debussy and J. S. Bach, opening excerpts with a held final chord. Fugue score adapted from Kyle Rother, UCT (CC BY 4.0). Full credits and changes at https://github.com/o-zhu/open_grand/blob/main/docs/film.md#film-credits'
       const args=['-hide_banner','-nostdin','-loglevel','error','-y','-f','rawvideo','-video_size',width+'x'+height,
-        '-framerate',String(fps),'-pixel_format','rgba','-i','pipe:0','-ss',String(first/fps),'-t',String(count/fps),'-i',dir+'/soundtrack.wav',
+        '-framerate',String(fps),'-pixel_format','rgba','-i','pipe:0','-ss',String(first/fps),'-t',String(count/fps),'-i',dir+'/soundtrack-physical.wav',
         '-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p','-color_range','tv',
         '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
         '-c:v','libx264','-crf',process.env.CRF||'14','-preset',process.env.SPEED||'medium','-threads','7','-g','120','-force_key_frames',

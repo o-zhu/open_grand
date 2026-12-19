@@ -19,15 +19,18 @@ if(!isMainThread){
 
 async function test(){
   const rate=48000,block=1024,reads=[],errors=[],dataset={}
-  const bytes=readFileSync(new URL('../src/audio/physical.wasm',import.meta.url))
+  const bytes=readFileSync(new URL('../src/audio/mechanism.wasm',import.meta.url))
   const module=new WebAssembly.Module(bytes)
+  const parts={'./mechanism.wasm':bytes,'./lune.wasm':readFileSync('src/audio/lune.wasm'),
+    './lune.bin':readFileSync('src/audio/lune.bin')}
+  const lune={code:new WebAssembly.Module(parts['./lune.wasm']),parameters:parts['./lune.bin'],blows}
   let context,processor,level
   globalThis.document={body:{dataset}}
   globalThis.fetch=async path=>{
-    assert.equal(path,'./physical.wasm')
-    return new Response(bytes)
+    reads.push(path)
+    assert(Object.hasOwn(parts,path))
+    return new Response(parts[path])
   }
-  globalThis.luneRead=async name=>{reads.push(name);throw Error('No recordings installed')}
   globalThis.Worker=class extends Worker{
     constructor(path){
       assert.equal(path,'./export.js')
@@ -46,8 +49,6 @@ async function test(){
   const audio=await import('../src/audio/player.mjs')
   audio.onAudioError(e=>errors.push(e))
   await audio.unlock()
-  assert.equal(level.value,0,'Lune II is the default, with action noise off')
-  audio.adjust({lune:false})
   audio.watchBoard(true)
   assert.equal(level.value,1)
   const event=(type,deltaTime,fields={})=>({type,deltaTime,channel:0,...fields})
@@ -60,10 +61,10 @@ async function test(){
     event('controller',120,{controllerType:64,value:0}),event('endOfTrack',0)
   ]]})
   const imported=plan(readMidi(file,'Pedal study'))
-  // A score ID that would pick a concert master at these exact settings.
+  // A featured performance ID must render just like imported music.
   const stock={...imported,performanceID:'pires'},held={64:concertPreset.sustain}
-  const value={...concertPreset,lune:false}
-  const ref=new Engine(module,scale,rate)
+  const value={...concertPreset}
+  const ref=new Engine(module,scale,rate,undefined,lune)
   function tick(compare=false){
     const l=new Float32Array(block),r=new Float32Array(block)
     processor.onaudioprocess({outputBuffer:{getChannelData:c=>c?r:l,duration:block/rate}})
@@ -95,7 +96,7 @@ async function test(){
   assert.equal(audio.position(),paused)
   audio.adjust({voice:0})
 
-  const start=.295,seek={module,scale,rate,events:imported.events,start,value,held}
+  const start=.295,seek={module,scale,lune,watching:true,rate,events:imported.events,start,value,held}
   await Promise.all([audio.go(imported,.12,held),audio.go(imported,start,held)])
   assert.equal(dataset.seekMode,'prepared')
   ref.clear()
@@ -122,24 +123,16 @@ async function test(){
   assert.equal(progress[0],0)
   assert.equal(progress.at(-1),1)
   assert(progress.every((v,i)=>!i||v>=progress[i-1]))
-  const direct=offline({...seek,duration:stock.duration+2})
+  const direct=offline({...seek,duration:stock.duration+5})
   assert(Buffer.from(await saved.arrayBuffer()).equals(Buffer.from(direct.buffer)))
   const cancel=new AbortController()
   await assert.rejects(audio.bounce(imported,x=>{if(x)cancel.abort()},cancel.signal),{name:'AbortError'})
-  assert.deepEqual(reads,[])
-
-  // A late concert load failure after switching back must not start a sampler.
+  assert.deepEqual(reads,Object.keys(parts))
   audio.adjust({gain:value.gain})
   await audio.go(stock,0,held)
-  audio.adjust({lune:true,studio:true})
-  assert.equal(level.value,0)
-  assert.deepEqual(reads,['recital-pires-0.bin'])
-  audio.adjust({lune:false})
-  await new Promise(resolve=>setImmediate(resolve))
   assert.equal(dataset.lune,'physical')
-  assert.equal(reads.length,1)
   assert.deepEqual(errors,[])
   assert(tick().some(x=>Math.abs(x)>.001))
   audio.stop()
-  console.log('Physical score, live input, pedals, pause, seek, engine switch and WAV passed.')
+  console.log('Lune Physical score, live input, pedals, pause, seek, cancellation and WAV passed.')
 }

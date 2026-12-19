@@ -1,33 +1,16 @@
-import {scale} from '../../src/audio/scale.mjs'
-import {concertPreset,plan} from '../../src/audio/sequence.mjs'
-import {laboratory} from '../../src/audio/analysis.mjs'
-import {Engine} from '../../src/audio/engine.mjs'
+import {instrument,rate} from './source.mjs'
 import {frequencies,liveGrid} from '../../src/board/live-grid.mjs'
 import {makeBasis,projector} from '../../src/board/projection.mjs'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
 const wasm=p=>new WebAssembly.Module(readFileSync(p))
-const module=wasm('src/audio/physical.wasm')
-laboratory(module).voicing(concertPreset.voice)
 const project=projector(wasm('src/board/project.wasm'),makeBasis(frequencies,liveGrid))
-const rate=48000
 const L=new Float32Array(16384),R=L.slice()
-
-// Read only the scores prepared from this release. Apply any film-only
-// changes before scheduling both the mechanism and the plate.
-export function performanceAtSource(piece,arrange=sheet=>sheet){
-  assert(/^[a-z0-9_-]+$/.test(piece),'Invalid piece ID')
-  const sheet=JSON.parse(readFileSync('private/lab/'+piece+'.json'))
-  assert.equal(sheet.id,piece,'Unknown performance')
-  return {...plan(arrange(sheet)),duration:sheet.duration}
-}
 
 export function capture(song,from,to){
   assert(Number.isInteger(from)&&Number.isInteger(to)&&from>=0&&from<to)
-  const sampler=new Engine(module,scale,rate), {d}=sampler.synth
-  sampler.apply({...concertPreset,lune:true})
-  sampler.scheduleFrom(song.events,0,null,{64:concertPreset.sustain})
+  const sampler=instrument(song,true), {d}=sampler.synth
   const bands=d.plateModes(),rows=d.plateLength(),stride=d.plateStep()
   assert.deepEqual([bands,rows,stride],[176,256,6])
   const ring=new Float32Array(d.memory.buffer,d.plateWatch(1),rows*bands)

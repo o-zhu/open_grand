@@ -1,7 +1,5 @@
 import {build} from 'esbuild'
-import {createHash} from 'node:crypto'
 import {repertoire} from '../src/score/score.mjs'
-import recordings from '../src/audio/concerts.json' with {type:'json'}
 import {cpSync,rmSync,mkdirSync,copyFileSync,existsSync,readFileSync,writeFileSync} from 'node:fs'
 rmSync('dist',{recursive:true,force:true});mkdirSync('dist')
 const opts={bundle:true,format:'esm',minify:true,target:['safari17','chrome120','firefox121'],legalComments:'eof',charset:'utf8',loader:{'.wasm':'binary'}}
@@ -21,21 +19,9 @@ await build({...opts,entryPoints:['src/audio/flac.mjs'],banner:{js:codec},outfil
 for(const f of ['open-grand.jpg','index.html','style.css','mark.svg','grand.svg','grand-32.png','favicon.ico','apple-touch-icon.png','methods.html','methods.css'])if(existsSync('src/'+f))copyFileSync('src/'+f,'dist/'+f)
 cpSync('assets/instrument','dist/instrument',{recursive:true,filter:p=>!p.endsWith('.DS_Store')})
 mkdirSync('dist/score')
-mkdirSync('dist/lune')
 copyFileSync('assets/score/NOTICE.txt','dist/score/NOTICE.txt')
-const files=['hall.wav','layers.json',...[18,44,68,91,115].map(v=>'keys-'+v+'.mp3')]
-for(const [name,n] of [['pires',5],['cho',2]])for(let i=0;i<n;i++)files.push(name+'-'+i+'.bin')
-for(const {file,performanceID:id} of repertoire){
-  copyFileSync('assets/score/'+file,'dist/score/'+file)
-  const r=recordings[id]
-  if(!r)continue
-  const midi=file.endsWith('.mid')?readFileSync('assets/score/'+file):
-    Buffer.from(JSON.parse(readFileSync('src/score/'+id+'.json')).midi,'base64')
-  if(createHash('sha256').update(midi).digest('hex')!==r.midiSha256)
-    throw Error('The concert audio and MIDI do not match for '+id)
-  for(let i=0;i<Math.ceil(r.frames/r.chunk);i++)files.push('recital-'+id+'-'+i+'.bin')
-}
-for(const file of files)copyFileSync('assets/lune/'+file,'dist/lune/'+file)
+for(const {file} of repertoire)copyFileSync('assets/score/'+file,'dist/score/'+file)
+for(const file of ['lune.wasm','lune.bin','mechanism.wasm'])copyFileSync('src/audio/'+file,'dist/'+file)
 copyFileSync('docs/calibration.json','dist/calibration.json')
 copyFileSync('src/audio/physical.wasm','dist/physical.wasm')
 for(const [file,font,style] of [['serif','eb-garamond','normal'],['italic','eb-garamond','italic'],['sans','outfit','normal']])

@@ -6,6 +6,12 @@ where the color changes sign, then one near the peak of a lobe. The
 point would excite that mode. Playing those keys also changes the pitch,
 so a small bar can still produce a loud note through other modes.
 
+The board follows the same strikes and pedals as [Lune Physical](engines.md).
+Its separate mechanical simulation preserves the spatial mode shapes
+needed by the display. It runs while you watch the board or enable action
+noise. Opening the display mid-phrase initializes the ringing keys from
+the current instrument state.
+
 ## Three ways to see motion
 
 | View | What the colors show |
@@ -17,7 +23,7 @@ so a small bar can still produce a loud note through other modes.
 The [live grid](../src/board/live-grid.mjs) preserves the signs and
 relative sizes of 176 mass-normalized shapes on a common scale. Each
 shape occupies 106 × 72 points spaced 20 mm apart. At 48 kHz the
-[audio solver](../src/audio/core.c) supplies 8,000
+[mechanical solver](../src/audio/core.c) supplies 8,000
 sets of signed coordinates per second. Each coordinate `q` stores modal
 displacement times angular frequency. The [projector](../src/board/projection.mjs)
 reconstructs the field at each grid point using

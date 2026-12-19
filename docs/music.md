@@ -27,27 +27,17 @@ events used for playback. The original miniature is stored in MusicXML.
 
 ## What you hear
 
-**Sound → Reset sound** selects Lune II · Live. It plays every score from
-the same reusable piano sample bank. Once the bank and selected score
-are loaded, the browser can play that piece without fetching any more
-music. Selecting another piece can still require a score download.
+Every performance uses [Lune Physical](engines.md). The score supplies
+timing, velocity and pedal events. The instrument computes each strike
+and its decay on the device. No performance audio is downloaded.
+Once the instrument and score are loaded, that piece can play offline.
+Selecting another piece can still require a score download.
 
-**Sound → Sound engine → Lune II · Studio** selects the optional prepared
-renders. Each uses
-the reconstructed MIDI and edited piano samples. The [build](../tools/build.mjs)
-checks the MIDI against the [render manifest](../src/audio/concerts.json).
-The [player](../src/audio/lune-concert.mjs) decodes 24-bit, 48 kHz stereo
-FLAC in 24-second sections and schedules them on a common clock.
-
-Stay at 100% tempo, neutral voicing, Concert hall, 38–100% reflections
-and 10% sustain depth. Leave continuous MIDI pedal off and release the
-manual pedals. At 38% reflections and 0% sustain depth, *Clair de lune*
-and the E minor prelude also have alternate renders.
-
-Outside those conditions, Lune II uses its [interactive sampler](../src/audio/lune-sampler.mjs).
-It also plays imported music, live keys and *Vesper Bells*. Each key has
-five touch layers, or three on screens up to 760 pixels wide. See [Hearing the model](engines.md) for physical
-synthesis and export.
+**Sound → Reset sound** restores neutral voicing, Concert hall,
+100% reflections and 10% sustain depth. Choose Dry piano to bypass the room.
+The [MIDI exporter](../tools/midi.mjs) checks each featured study against
+its [source checksum](../src/score/studies.json). The notes, timings and
+pedals are unchanged from the Lune II performances.
 
 ## Bring your own music
 
@@ -77,7 +67,7 @@ public-domain scores, the [Chopin first editions](https://github.com/pl-wnifc/hu
 from the Fryderyk Chopin Institute and [Kyle Rother’s edition of the Bach fugue](https://hdl.handle.net/11427/13106),
 adapted here under CC BY 4.0.
 Retain the [recording and room credits](../NOTICE.txt) and change notices
-with their derivatives. These cover the edited Princeton piano samples
-and adapted Detmold room measurements under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-The release excludes the research inputs and full original offline Lune II
-rendering sessions.
+with their derivatives. These cover the Princeton piano reference and
+Detmold room measurements under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The [archive](https://github.com/o-zhu/open_grand/tree/archive/pre-lune-physical)
+preserves the earlier interactive and prepared instruments.

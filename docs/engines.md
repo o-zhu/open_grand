@@ -1,112 +1,136 @@
-# Hearing the model
+# Lune Physical
 
-Open **Sound → Sound engine → Physical model**. Play a built-in piece, import
-a MIDI file or connect a keyboard with **MIDI input**. The URL parameter
-`?engine=physical` selects this mode on load. Add `&vibrations=1` to open
-the live soundboard.
+Open Grand uses one instrument for built-in scores, imported music, live
+keys and file exports. Older links with `?engine=studio` or
+`?engine=physical` open the same piano. The
+[archive before Lune Physical](https://github.com/o-zhu/open_grand/tree/archive/pre-lune-physical)
+preserves Lune II Live, Lune II Studio and the former selectable Physical
+model, with their code, assets and controls.
 
-For a short experiment, choose **Dry piano**, set **Sustain depth** to zero
-and play a chord. Try it again with sustain held and release the keys.
-Watch **Live soundboard** as the chord fades. **Slow replay** shows the
-signed motion behind the live display. Try switching engines during playback
-to hear the same passage with the same timing and controls. A switch keeps
-the score position. A paused score stays paused. Held live notes end at
-the switch. **Reset sound** restores Lune II · Live. Select Lune II · Studio
-or use `?engine=studio` to enable the previous [prepared performances](music.md#what-you-hear).
+For an experiment, choose **Sound → Dry piano**, set **Sustain depth** to
+zero and play a chord. Try again with sustain held, release the keys and
+then lift the pedal. Turn on **Live soundboard** to see the bridge excite
+the board. **Reset sound** restores the concert preset, including 10%
+sustain depth and 100% reflections.
 
-## Where the sound comes from
+## How a strike becomes sound
 
-| Source | Lune II · Live (default) | Physical model |
-| --- | --- | --- |
-| Featured performances | Velocity-layered piano samples | Synthesis from score events |
-| Other scores, imported MIDI and live keys | Velocity-layered piano samples | Synthesis from hammer strikes |
-| Live soundboard | A parallel simulation follows the performance | The simulation producing the sound |
-| Action noise | Optional modeled mechanical layer | One of five modeled contributions |
+The [solver](../src/audio/lune/piano.c) advances damped mechanical modes
+in WebAssembly. Each mode with damped frequency *f* and loss *q* obeys
 
-The [score planner](../src/audio/sequence.mjs) converts key velocity and
-timing into a key motion, hammer speed at contact and release. Both a
-live gesture and a score can hold a key or a pedal. The
-[engine](../src/audio/engine.mjs) applies events at sample boundaries.
-Pedal controllers 64, 66 and 67 operate sustain, sostenuto and soft pedal.
-Turn on **Continuous MIDI pedal** to retain intermediate sustain depths.
+```text
+x″ + 2q x′ + ((2πf)² + q²)x = 0
+```
 
-When you connect a MIDI keyboard, Lune II starts loading its samples.
-If you play before they are ready with the score stopped, the physical
-model sounds the first phrase immediately. Lune II takes over at a new
-attack after you release the keys, sustain and sostenuto. Each MIDI port and
-channel owns its held keys. Disconnecting one input or sending All Notes
-Off on one channel leaves keys held by another channel sounding.
+At each step the two state coordinates rotate through 2πf / sample rate
+and shrink by exp(−q / sample rate). A faster opposing mode transfers the
+hammer impulse into each ringing mode. The left and right microphone
+projections can differ in amplitude and phase. Neighboring modes beat
+against each other. Faster losses let the attack change color as it fades.
 
-In the [C solver](../src/audio/core.c), a hammer meets the wires in their
-current state. The wires couple through the bridge. The load on the board
-depends on damper contact, and raised strings can exchange energy with
-the board. The stereo output combines the speaking strings, soundboard,
-action, sympathetic strings and duplex segments. **Inside the sound**
-lets you listen to these contributions separately. Its demos use 26%
-action noise for the full piano and every solo. The main player starts
-at 0% and has its own action control. The live vibration
-display reads [176 signed modal coordinates](../src/audio/plate-capture.mjs)
-from the running solver.
+The [parameters](../src/audio/lune.bin) identify the combined response
+of strings, bridge and soundboard from the earlier desktop Lune II Live
+instrument. They are a reduced physical description. The same sound can
+admit more than one set of mechanical parameters. The file contains
+88 tuning and gain tables followed by 5 × 88 strike descriptions.
+Each describes contact rate, flight, lifetime and up to 192 modes with
+frequency, loss and four stereo projection coefficients. The layout is
+the little-endian `Course` and `Strike` structures at the top of the C file.
 
-Physical mode bypasses the Lune II bank and concert masters. It still
-uses [fitted parameters](../src/audio/model.json) informed by recorded
-piano tones. The concert hall includes an adapted measured room response
-embedded in the WebAssembly module. Choose **Dry piano** to remove room
-reflections. See [credits and license terms](../NOTICE.txt) for the
-calibration and acoustic data.
+The [bridge](../src/audio/lune/bridge.h) exchanges energy with 88 additional
+string coordinates through a passive scattering junction. Unstruck strings
+ring longer with the dampers lifted. The coupling is deliberately weak.
+The archived reference includes body resonance in each strike and cannot
+determine this coupling independently. The [concert space](../src/audio/lune/room/room.h)
+uses path delays, damped modes and a scattering network. Its delay lines
+start empty. Dry piano bypasses the room.
 
-## Timing and export
+The [fit report](lune/) covers all 88 keys at the five calibrated velocities.
+It includes the data, reproduction commands and separate statistics for
+damped and undamped strings. The [credits](../NOTICE.txt) identify the
+Princeton piano and Detmold room sources used in calibration.
 
-Live playback waits for the sample bank and room response before setting
-its start time. The keys use the output clock, allowing for device latency
-and the next display refresh. A missed frame samples the current pose.
-A note at time zero includes its key travel before the hammer lands.
+## Touch and pedals
 
-Lune II exports use the same local sampler as playback. A long export
-renders in sections with enough overlap for a full note and room decay.
-A first pass measures the peak for the whole performance so every section
-uses the same gain.
+The [score planner](../src/audio/sequence.mjs) works back from each intended
+onset to start the key and hammer. The [engine](../src/audio/engine.mjs)
+applies events at the requested audio frame. Hammer speed selects the
+nearest calibrated touch. There are five mode sets per key centered at
+MIDI velocities 18, 44, 68, 91 and 115 and a gain for each velocity 1–127.
+Voicing shifts the choice of mode set with per-key level compensation.
+It takes effect on the next strike.
 
-The browser normally runs an [AudioWorklet](../src/audio/worklet.mjs).
-The compatibility path uses the same event scheduler and solver. On
-seeking or resuming, a [worker](../src/audio/seek.mjs) reconstructs up to
-about 3.5 seconds of preceding music and transfers the state to the audio
-thread. The start aligns to a 128-frame boundary. Older ringing notes are
-approximate. A live strike during preparation takes priority and uses the
-faster reconstruction from held keys and pedal history. That path also
-works when a seek worker is unavailable.
+**MIDI touch** affects the connected controller only. **Balanced** maps
+velocity 64 to 55 and **Gentle** maps it to 46. Both preserve 1 and 127.
+**Linear** keeps the incoming velocity. These modes interpolate modeled
+attack levels in dB across voicing boundaries and allow extra headroom.
+**Original** uses the score response and the incoming velocity. The
+controller, on-screen keyboard and score share the same room and pedals.
+A stereo peak guard acts above 0.90 during playback.
 
-**Export FLAC** and **Sound → Export WAV** render the selected piece once,
-regardless of loop or playlist settings. The FLAC worker encodes 24-bit
-stereo at 48 kHz from the render before WAV quantization. The bit depth
-describes the file. Source precision varies by performance. Both exclude live
-overdubs and ignore the listening volume. Physical export keeps manual
-sustain and soft pedal settings. Sostenuto follows the score because it
-captures keys that are already down. The [WAV worker](../src/audio/export.mjs)
-uses one continuous solver at 48 kHz, adds a two-second tail and fades the
-last 1.5 seconds. It applies one peak-based gain across both channels
-before writing 16-bit stereo PCM. Long scores take more compute time and
-temporary storage. Press **Cancel** to stop an export.
+- **Sustain, CC64.** A released string stays free at half depth or above.
+  Below half depth the added decay time constant for MIDI key *m* is
+  `(0.022 + 0.062 × ((92 − m) / 71)²) × (1 + 5 × depth)` seconds.
+  Keys 92–108 have no dampers. Turn on **Continuous MIDI pedal** to
+  retain intermediate sustain values in scores.
+- **Sostenuto, CC66.** Press the pedal to hold keys already down.
+- **Soft, CC67.** The traditional stop reduces effective impact velocity
+  by up to 17%. On three-wire notes the short concert shift keeps the
+  third wire in contact. Its reduced attenuation is a modeling estimate.
 
-## Check the implementation
+A repeated strike damps the previous motion of the same key with a 42 ms
+time constant. A release already in progress follows its initial damping
+curve. This limits how closely the simulation can follow rapid repedaling.
 
-After installing the project dependencies, run these from the repository root.
+## Motion and the listening study
+
+The [mechanical model](acoustics.md) still supplies the action, felt-force
+experiment, optional mechanical noise and [176 soundboard coordinates](board.md).
+The player loads `mechanism.wasm`, compiled without the measured room.
+During normal listening the second audio-rate solve sleeps until a board
+display or action noise needs it. Opening the display mid-phrase starts it
+from the ringing keys. It does not feed back into the fitted piano tone.
+
+**Inside the sound** is a separate laboratory. Its isolated string,
+soundboard, action, sympathetic and duplex examples use the original
+`physical.wasm` study with 26% action noise. The warm study includes its
+historical measured room response. Its calibration table and component
+solos describe the laboratory model. They should be read separately from
+the [Lune Physical measurements](lune/).
+
+## Timing, seeking and export
+
+An [AudioWorklet](../src/audio/worklet.mjs) or the compatibility callback
+runs the same solver. The keys follow the output clock with an allowance
+for device latency. A dropped display frame skips to the current pose.
+
+On seek or resume a [worker](../src/audio/seek.mjs) integrates up to eight
+seconds of preceding music. It transfers the mechanical and acoustic
+state to the player at a 128-frame boundary. Earlier ringing notes are
+approximate. A new strike during preparation takes priority and uses
+the faster reconstruction from held keys and pedal history. This also
+works if a seek worker is unavailable.
+
+**Export FLAC** and **Sound → Export WAV** render the selected piece
+once, excluding playlist repeats, live overdubs and listening volume.
+Manual sustain and soft settings carry over. Sostenuto follows the score.
+The [offline renderer](../src/audio/offline.mjs) keeps one continuous
+instrument at 48 kHz, allows five seconds for decay and fades the last
+12 ms. It applies one peak-based gain to both channels before encoding
+24-bit stereo FLAC or 16-bit stereo WAV. Long scores require more time
+and temporary storage. Press **Cancel** to stop an export.
+
+## Check the build
+
+Use `npm ci` and `npm run build`. Rebuilding the shipped instrument is
+optional. With Zig 0.14.1 on the path, run `npm run build:lune` before
+building. The last two tests below need desktop Chrome.
 
 ```sh
 node tests/physical-player.mjs
 node tests/seek.mjs
 node tests/live-plate.mjs
 node tests/listening.mjs
+node tests/lune.mjs
+node tests/live.mjs
 ```
-
-The player test blocks recording access during physical playback and
-export. It checks live input, transport and engine changes, compares
-stereo samples to the solver and checks the worker WAV against the
-[offline renderer](../src/audio/offline.mjs). The other tests compare
-prepared seeks with direct integration and verify the vibration tap
-against the solver's internal state.
-
-The shipped `src/audio/physical.wasm` is ready to use. To rebuild it,
-use `sh tools/dsp.sh` with a Clang toolchain supporting C23 `#embed`,
-WebAssembly SIMD and `wasm-ld`. Set `WASM_CC` to the Clang executable
-when it is outside your PATH.

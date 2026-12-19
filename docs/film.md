@@ -31,20 +31,18 @@ begins at 82.964 seconds in the combined Prelude and Fugue. Its first
 attack falls at exactly 30 seconds in the film, so the second offset
 is 52.964 seconds.
 
-The Lune II renders meet in a short raised-cosine overlap. Slow changes
-in gain across phrases let the opening stay quiet and give the first
-statement of the fugue room to grow. The mix keeps the tempo and the
-dynamics within each attack. No compressor or limiter is applied at this
-stage.
+The [soundtrack](../tools/film/soundtrack.mjs) plays both scores through
+[Lune Physical](../src/audio/lune.mjs) with the player’s concert preset.
+Each performance runs from its first note, including the prelude before
+Bach’s fugue. The mix keeps the instrument’s room return and joins the
+two excerpts with a raised-cosine crossfade. Slow changes in gain follow
+whole phrases. The mixer applies no compression or limiting.
 
-The film ends on a C-minor arrival early in the fugue. For the title,
-the instrument holds the existing C3, C5 and E-flat 5 to 110.750 seconds
-on the score clock. The [five-second closing take](../tools/film/cadence.flac)
-comes from the same concert instrument, including the room return. It
-begins at 108 seconds, just before the three attacks. The mixer checks
-the phase match before blending the overlapping lead-in. The longer
-releases are confined to the film. The full pieces in the player keep
-their original timing.
+For the closing title, [the film score](../tools/film/timeline.mjs) holds
+the fugue’s C3, C5 and E-flat 5 until 110.750 seconds on the score clock.
+The instrument plays the chord and its release in the same pass as the
+rest of the fugue. The keys, dampers and board follow those extended notes.
+The player’s full score keeps its original timing.
 
 [Performance](../tools/film/perform.mjs) evaluates the action at each
 exposure time. [Fields](../tools/film/fields.mjs) runs the physical engine
@@ -68,16 +66,16 @@ temporary files and several minutes to render on a capable GPU.
 ```sh
 npm ci
 npm run film:prepare
-.venv/bin/python tools/film/soundtrack.py
+node tools/film/soundtrack.mjs
 npm run film:proof
 WIDTH=1280 SAMPLES=3 node tools/film/render.mjs still 2.35 24.31 44.42 57.72
 ```
 
 Look in `private/film/` for the 48 JPEG proofs, PNG stills, vibration
-tables and 48 kHz, 24-bit mix. The [soundtrack script](../tools/film/soundtrack.py)
-reassembles the checked-in concert blocks, applies the final room
-return and crossfades to the held release. The 24-bit mix uses a fixed
-dither seed.
+tables and the 48 kHz, 24-bit stereo mix, `soundtrack-physical.wav`.
+The mix uses a fixed dither seed. To generate just the soundtrack,
+run `npm run scores` and `node tools/film/soundtrack.mjs` after installing
+dependencies. An optional output path lets you audition a separate mix.
 
 ```sh
 WIDTH=3840 SAMPLES=11 SS=1.375 CRF=13 npm run film
@@ -102,18 +100,18 @@ J. S. Bach’s Prelude and Fugue in C minor, BWV 847. The MIDI studies
 take phrasing cues from [Maria João Pires](https://www.youtube.com/watch?v=Ch2mrPm1JnM)
 and [Víkingur Ólafsson](https://www.youtube.com/watch?v=CGVL5j6BEKs).
 
-Piano samples adapted from [The bitKlavier Grand](https://bitklavier.com/the-bitklavier-grand/),
-performed by Matt Wang, recorded by Andrés Villalta and produced by
-Dan Trueman at Princeton in 2021. Room response adapted from
-[Detmold University of Music, Set C](https://doi.org/10.5281/zenodo.4116247).
-Fugue score adapted from [Kyle Rother, University of Cape Town](https://hdl.handle.net/11427/13106).
-These source materials use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-Changes include voicing, velocity selection, decay shaping, stereo
-processing, room decoding, timing and pedal reconstruction. The final
-chord in the closing take uses extended key durations.
+Lune Physical synthesizes the piano from the score and pedal events.
+The fugue score is adapted from [Kyle Rother, University of Cape Town](https://hdl.handle.net/11427/13106)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Changes include timing, articulation, dynamics, pedaling and the held
+final chord.
 
 Debussy’s score follows the [Noctave CC0 edition](https://noctavepiano.com/en/sheet-music/debussy-clair-de-lune/)
 after Keith OHara and the Mutopia Project. The reference performances
-guide the MIDI studies. The piano supplies all of the audio.
+guide the MIDI studies.
+
+The original launch film used a different soundtrack. Its
+[archived credits](https://github.com/o-zhu/open_grand/blob/archive/pre-lune-physical/docs/film.md#film-credits)
+identify the piano samples and room measurements used in that edition.
 
 [Full credits](../NOTICE.txt) · [Score editions](../assets/score/NOTICE.txt)

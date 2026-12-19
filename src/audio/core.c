@@ -262,12 +262,16 @@ static inline float noise(){
 // the Detmold sources, stereo decoding and adaptation.
 #include "ir.h"
 #define SECTIONS 7
+// The playable piano uses a separate simulated room. Only the isolated
+// mechanical listening study needs its historical microphone comparison.
+#ifndef MECHANISM_ONLY
 static const union {
     unsigned char bytes[36000*4*4];
     float taps[36000*4];
 } responses={.bytes={
 #embed "concert.f32"
 }};
+#endif
 typedef struct { V b0,b1,b2,a1,a2; } Section;
 static Section shape[SECTIONS],pattern[2];
 static float seat,seatTarget,seatSide,seatGain;
@@ -276,7 +280,9 @@ static void seatInit(int rate){
     seat=seatTarget=0;seatSide=1;seatGain=1;
     for(int j=0;j<SECTIONS;j++)shape[j]=(Section){.b0={1,1,0,0}};
     pattern[0]=pattern[1]=(Section){.b0={1,1,0,0}};
+#ifndef MECHANISM_ONLY
     irInit(responses.taps,36000,rate);
+#endif
 }
 EXPORT void position(float width,float sensitivity){
     seatSide=width;seatGain=sensitivity;
@@ -2098,8 +2104,10 @@ EXPORT void render(int n){
             room=levels[t][0];actionGain=levels[t][1];master=levels[t][2];
         }
         radiation(t,&l,&r);plateArrival(t,ready,&l,&r);
+#ifndef MECHANISM_ONLY
         float directL=l,directR=r;
         space(t,&l,&r);
+#endif
         if(readingPlate && ++plateClock%plateStride==0){
             V *row=plateHistory[(plateClock/plateStride-1)%plateRows];
             for(int j=0;j<BOARDS/4;j++)row[j]=board[j].q;
@@ -2108,7 +2116,9 @@ EXPORT void render(int n){
         // microphones more nearly in phase. Preserve exact mono sum.
         lowSide+=shelf*(.5f*(l-r)-lowSide);
         l-=.713f*lowSide;r+=.713f*lowSide;
+#ifndef MECHANISM_ONLY
         seating(t,&l,&r,directL,directR);
+#endif
         hiL+=(l-hiL)*clockHz;hiR+=(r-hiR)*clockHz;
         l=(l-hiL)*master;r=(r-hiR)*master;
         float gain=linkedGain(l,r);
@@ -2191,7 +2201,10 @@ EXPORT void reset(){
     clear(history,sizeof(history));clear(early,sizeof(early));clear(lp,sizeof(lp));
     clear(diffusion,sizeof(diffusion));clear(light,sizeof(light));clear(roof,sizeof(roof));
     clear(&edge,sizeof(edge));clearWaves();
-    clear(roomBass,sizeof(roomBass));clear(&audience,sizeof(audience));irReset();
+    clear(roomBass,sizeof(roomBass));clear(&audience,sizeof(audience));
+#ifndef MECHANISM_ONLY
+    irReset();
+#endif
     clear(source,sizeof(source));clear(sky,sizeof(sky));clear(gallery,sizeof(gallery));
     venue=venueTarget;seat=seatTarget;fieldStarted=0;
     exchangePhase=0;qJumpL=qJumpR=pJumpL=pJumpR=0;clear(unloaded,sizeof(unloaded));

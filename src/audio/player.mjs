@@ -1,9 +1,4 @@
-import {loadBank} from './lune-assets.mjs'
-import {masterID,prepareConcert,exportConcert} from './lune-concert.mjs'
-import {LuneSampler} from './lune-sampler.mjs'
-import {withFlac} from './flac-client.mjs'
-import {renderPiano} from './lune-export.mjs'
-import {scale} from './scale.mjs'
+import {scale,blows} from './scale.mjs'
 import {settings,concertPreset,PEDAL} from './sequence.mjs'
 import {voicing} from './voicing.mjs'
 import {laboratory} from './analysis.mjs'
@@ -11,12 +6,21 @@ import fit from './model.json' with {type:'json'}
 import {Engine} from './engine.mjs'
 import {PlateCapture} from './plate-capture.mjs'
 const energy=new Float32Array(40)
-let inspect=false
-let module,probe
+let inspect=false,boardChanged
+let module,probe,lune
+async function bytes(request){
+  const r=await request
+  if(!r.ok)throw Error('Acoustic model unavailable. Reload the page to retry.')
+  return r.arrayBuffer()
+}
 export const primed=(async()=>{
-  const r=await fetch('./physical.wasm')
-  if(!r.ok)throw new Error('Acoustic model unavailable. Reload the page to retry.')
-  module=await WebAssembly.compile(await r.arrayBuffer())
+  const [mechanism,code,parameters]=await Promise.all([
+    bytes(fetch('./mechanism.wasm')).then(x=>WebAssembly.compile(x)),
+    bytes(fetch('./lune.wasm')).then(x=>WebAssembly.compile(x)),
+    bytes(fetch('./lune.bin'))
+  ])
+  module=mechanism
+  lune={code,parameters,blows}
   probe=laboratory(module)
   probe.shiftStop(value.concert)
   probe.voicing(value.voice)
@@ -24,7 +28,8 @@ export const primed=(async()=>{
 primed.catch(()=>{})
 export function contact(...args){return probe?.(...args)??null}
 export function contactSpeed(...args){return probe?.bySpeed(...args)??null}
-export function watchBoard(enabled){
+export function watchBoard(enabled,changed){
+  boardChanged=enabled?changed:null
   inspect=enabled
   energy.fill(0)
   post({type:'inspect',value:enabled})
@@ -60,19 +65,8 @@ function observed(data){
   }
 }
 export const courseInfo=m=>voicing(scale[m-21],fit)
-const value={...concertPreset,lune:true}
-let monitoring=false
-const modelLevel=()=>value.lune&&!monitoring&&!value.mechanical?0:1
-function modelControls(){
-  post({type:'settings',value:monitoring?{...value,lune:false}:value})
-  if(bus)bus.gain.setTargetAtTime(modelLevel(),now(),.008)
-}
-function monitor(on){
-  if(on===monitoring)return
-  monitoring=on
-  modelControls()
-}
-let compatibilityStart=0
+const value={...concertPreset}
+let compatibilityStart=0,compatRunning=false
 let context,node,bus,ready,engine,start,version=0,pausedAt=0,playing=false
 let fail=()=>{}
 export function onAudioError(f){fail=f}
@@ -97,33 +91,35 @@ function post(data){
     data.plate=observer?++serial:0
     observer?.(null,data.type)
   }
-  if(!engine){node.port.postMessage(data,data.state?[data.state.memory]:[]);return}
+  if(!engine){node.port.postMessage(data,data.state?[data.state.memory,data.state.luneMemory].filter(Boolean):[]);return}
+  if(data.type==='play'||data.type==='live')compatRunning=true
   if(data.type==='play'){
     compatibilityStart=data.when||0
     engine.scheduleFrom(data.events,data.start,data.state,data.held)
     if(data.state)engine.apply(data.value)
     start={pos:engine.clock/context.sampleRate,context:now()}
   }
-  if(data.type==='stop'){compatibilityStart=0;engine.clear(true);energy.fill(0)}
+  if(data.type==='stop'){compatibilityStart=0;compatRunning=false;engine.clear(true);energy.fill(0)}
   if(data.plate!==undefined)capture.set(data.plate)
-  if(data.type==='live')engine.send(data.events)
+  if(data.type==='inspect'||data.plate!==undefined)engine.watch(inspect||capture.id)
+  if(data.type==='live')engine.send(data.events,data.source)
   if(data.type==='settings')engine.apply(data.value,true)
 }
 async function setup(){
   await primed
   bus=context.createGain()
-  bus.gain.value=modelLevel()
+  bus.gain.value=1
   bus.connect(context.destination)
   if(context.audioWorklet&&globalThis.AudioWorkletNode){
     try{
       await context.audioWorklet.addModule('./worklet.js')
-      node=new AudioWorkletNode(context,'concert-grand',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{module,scale}})
+      node=new AudioWorkletNode(context,'concert-grand',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{module,scale,lune}})
       await new Promise((resolve,reject)=>{
         const timer=setTimeout(()=>reject(new Error('Worklet initialization timed out')),5000)
         node.onprocessorerror=()=>{clearTimeout(timer);reject(new Error('Could not initialize sound'))}
         node.port.onmessage=({data})=>{
           if(data.type==='ready'){clearTimeout(timer);resolve()}
-          if(data.type==='board'&&inspect)energy.set(data.energy)
+          if(data.type==='board'&&inspect){energy.set(data.energy);boardChanged?.()}
           if(data.type==='plate')observed(data)
           if(data.type==='anchor'&&data.id===version)start=data
         }
@@ -134,15 +130,17 @@ async function setup(){
     }
   }
   if(!node){
-    engine=new Engine(module,scale,context.sampleRate)
+    engine=new Engine(module,scale,context.sampleRate,undefined,lune)
     capture=new PlateCapture(engine.synth.d,context.sampleRate,observed,1)
     node=context.createScriptProcessor(1024,0,2)
     node.onaudioprocess=({outputBuffer:b,playbackTime})=>{
       const skip=Math.max(0,Math.round((compatibilityStart-(playbackTime||now()))*context.sampleRate))
       if(skip>=b.length)return
       compatibilityStart=0
+      if(!compatRunning&&engine.cross>=engine.fade)return
       engine.render(b.getChannelData(0),b.getChannelData(1),skip,b.getChannelData(0).length-skip)
-      if(inspect)engine.energy(energy)
+      if(engine.index>=engine.schedule.length&&!engine.live.length&&engine.quiet())compatRunning=false
+      if(inspect){engine.energy(energy);boardChanged?.()}
       if(capture.id)capture.read((playbackTime||now())+b.duration,true)
     }
   }
@@ -152,6 +150,7 @@ async function setup(){
   post({type:'settings',value})
   const events=Object.entries(stops).filter(([,v])=>v).map(([k,v])=>[0,PEDAL,+k,v])
   if(events.length)post({type:'live',events})
+  document.body.dataset.lune='physical'
   document.body.dataset.audio=engine?'compatibility':'worklet'
 }
 export async function unlock(){
@@ -161,56 +160,12 @@ export async function unlock(){
   await ready
 }
 export function adjust(updates){
-  const previousVoice=value.voice,previousLune=value.lune
   Object.assign(value,updates)
-  const switched=value.lune!==previousLune
-  if(switched){
-    // Invalidate an outstanding live sample request even with no score.
-    if(!playing)stop()
-    document.body.dataset.lune=value.lune?'keyboard':'physical'
-  }
   probe?.shiftStop(value.concert)
   probe?.voicing(value.voice)
-  modelControls()
-  sampler?.adjust(value)
-  keyboard?.adjust(value)
-  render?.adjust(value)
-  if(playing&&(switched||value.lune&&(masterID(current,value,stops)!==mode||previousVoice!==value.voice))){
-    go(current,position(),stops)
-  }
+  post({type:'settings',value})
 }
-let sampler,keyboard,render,current,mode,seek,stops={64:concertPreset.sustain}
-export function warmBank(){
-  // A failed speculative load is retried on demand.
-  loadBank().catch(()=>{})
-}
-async function instrument(){
-  const bank=await loadBank()
-  if(!sampler){
-    sampler=new LuneSampler(context,context.destination,bank)
-    sampler.adjust(value)
-    // Share decoded buffers, but keep live voices out of score rescheduling.
-    keyboard=new LuneSampler(context,context.destination,bank)
-    keyboard.adjust(value)
-  }
-  return sampler
-}
-let preparing,pendingKeys
-export function prepareKeyboard(){
-  if(!value.lune||keyboard||preparing)return
-  preparing=instrument().catch(()=>fail('Lune II unavailable. Using the physical model for MIDI.'))
-    .finally(()=>{preparing=null})
-}
-// A Note On and its Note Off must never wait on the same download and
-// then fire together. The running physics engine can sound the first
-// phrase immediately. Change back only at a new, unpedalled attack.
-export function midiStrike(clear){
-  if(!value.lune)return
-  prepareKeyboard()
-  if(playing)return
-  if(!keyboard)monitor(true)
-  else if(clear)monitor(false)
-}
+let current,seek,stops={64:concertPreset.sustain}
 let loadingTimer
 export function loadingScore(active){
   clearTimeout(loadingTimer)
@@ -219,18 +174,13 @@ export function loadingScore(active){
   if(!active){delete document.body.dataset.seeking;return}
   document.body.dataset.seeking='true'
   if(status)loadingTimer=setTimeout(()=>{
-    status.textContent=value.lune&&!mode?'Loading the piano…':'Preparing playback…'
+    status.textContent=module?'Preparing playback…':'Loading the piano…'
     status.hidden=false
   },450)
 }
-function silence(keepKeys=false){
-  monitor(false)
-  if(!keepKeys){pendingKeys=null;keyboard?.stop()}
+function silence(){
   seek?.abort()
   seek=null
-  sampler?.stop()
-  render?.stop()
-  render=null
 }
 // A seek can be superseded while an independent export is running. Each
 // job owns its worker so cancellation also stops the synchronous WASM solve.
@@ -253,7 +203,7 @@ function physicalJob(job,signal,progress){
           reject(Error(event.message||'Could not load the acoustic model worker.'))
         }
         worker.onmessageerror=()=>reject(Error('Could not read the acoustic model result.'))
-        worker.postMessage({...job,module,scale})
+        worker.postMessage({...job,module,scale,lune})
       }catch(error){reject(error)}
     }
     // Skip intermediate targets during a drag before cloning the score.
@@ -265,55 +215,32 @@ function physicalJob(job,signal,progress){
     signal.removeEventListener('abort',abort)
   })
 }
-export async function go(song,t,held={},interactive=false,keepKeys=false){
+export async function go(song,t,held={},interactive=false){
   const ticket=++version
-  silence(keepKeys)
+  silence()
   post({type:'stop'})
-  current=song;stops={...held};mode=!value.lune||interactive?null:masterID(song,value,held)
+  current=song;stops={...held}
   pausedAt=t;start=null;playing=true
   loadingScore(true)
   delete document.body.dataset.seekMode
   try{
-    if(!value.lune){
-      let state=null
-      if(t>0&&!interactive){
-        seek=new AbortController()
-        // If workers are unavailable, scheduleFrom can still reconstruct
-        // the held notes and pedals directly at the requested position.
-        state=await physicalJob({seek:true,rate:context.sampleRate,events:song.events,start:t,value,held:stops},
-          seek.signal).catch(()=>null)
-        if(ticket!==version)return
-        seek=null
-      }
-      document.body.dataset.seekMode=state?'prepared':'direct'
-      document.body.dataset.lune='physical'
-      // The worklet's anchor, or the compatibility callback above, supplies
-      // the actual sample clock. No streaming or decoding in this branch.
-      post({type:'play',id:ticket,start:t,events:song.events,state,value,held:stops})
-      return
+    let state=null
+    if(t>0&&!interactive){
+      seek=new AbortController()
+      // If dedicated workers are unavailable the instrument can reconstruct
+      // held keys and pedals directly at the requested position.
+      state=await physicalJob({seek:true,watching:inspect||!!observer,rate:context.sampleRate,events:song.events,start:t,value,held:stops},
+        seek.signal).catch(()=>null)
+      if(ticket!==version)return
+      seek=null
     }
-    const concert=mode?await prepareConcert(context,mode,t):null
-    if(!concert)await instrument()
-    if(ticket!==version)return
-    // Leave enough time for a zero-time hammer to travel to the string.
-    const pickup=t===0?-(song.strokes?.[0]?.start||0):0
-    const epoch=()=>now()+Math.max(.024,pickup)
-    let when
-    if(concert){
-      when=epoch()
-      render=concert.start(when,value,()=>{
-        if(ticket===version)go(song,position(),stops,true)
-      })
-    }else when=sampler.go(song,t,epoch,held)
-    // The mechanical model keeps driving the action and soundboard displays.
-    // Synchronize the visible score to the actual sound's start time.
-    post({type:'play',id:-1,start:t,when,events:song.events})
-    start={pos:t,context:when}
-    document.body.dataset.lune=mode||'keyboard'
+    document.body.dataset.seekMode=state?'prepared':'direct'
+    // A score with an impact at zero needs time for the visible pickup.
+    const pickup=t===0?Math.max(0,-(song.strokes?.[0]?.start||0)):0
+    const when=pickup&&!engine?now()+pickup:0
+    post({type:'play',id:ticket,start:t,when,events:song.events,state,value,held:stops})
   }catch(error){
     if(ticket!==version)return
-    // A missing stream or a browser without FLAC can always play the MIDI.
-    if(mode)return go(song,t,held,true)
     stop();fail(error)
   }finally{
     if(ticket===version)loadingScore(false)
@@ -327,51 +254,18 @@ export function stop(tail=false){
   // returns. There is no tail to preserve in that case.
   if(!tail||seek){silence();energy.fill(0);post({type:'stop'})}
 }
-export function live(events){
+export function live(events,source='keys'){
   // A key arriving while a seek is pending takes precedence over pre-roll.
   // Install the new score first so the gesture survives the reset.
   if(seek&&events.some(e=>e[1]!==PEDAL))go(current,pausedAt,stops,true)
-  post({type:'live',events})
-  let changed=false
-  for(const [,type,key,v] of events){
-    if(type===PEDAL&&v!==(stops[key]||0)){stops[key]=v;changed=true}
-  }
-  if(!context||!value.lune)return
-  if(playing&&changed)go(current,position(),stops,false,true)
-  if(monitoring||events.every(e=>e[1]===PEDAL)&&!keyboard?.output&&!pendingKeys)return
-  const initial=()=>Object.entries(stops).map(([k,v])=>[0,PEDAL,+k,v])
-  if(keyboard){
-    if(!keyboard.output)keyboard.live(initial())
-    keyboard.live(events);return
-  }
-  // During accompaniment the model is already following the score.
-  // Preserve event spacing if its live samples are still being decoded.
-  if(!pendingKeys){
-    const pending=pendingKeys={origin:now(),events:initial()}
-    instrument().then(()=>{
-      if(pendingKeys!==pending)return
-      pendingKeys=null
-      if(!monitoring)keyboard.live(pending.events)
-    }).catch(error=>{
-      if(pendingKeys===pending){pendingKeys=null;fail(error)}
-    })
-  }
-  const offset=now()-pendingKeys.origin
-  for(const [t,...rest] of events)pendingKeys.events.push([t+offset,...rest])
+  for(const [,type,key,v] of events)if(type===PEDAL)stops[key]=v
+  post({type:'live',events,source})
 }
 export async function bounce(song,progress,signal,held={},flac=false){
   const options={...value,gain:settings.gain}
   held={...held}
   await primed
   signal.throwIfAborted()
-  if(!options.lune){
-    progress(0)
-    return physicalJob({flac,events:song.events,duration:song.duration,value:options,held},signal,progress)
-  }
-  const id=masterID(song,options,held)
-  if(id&&flac)return withFlac(signal,stream=>exportConcert(id,options,progress,signal,stream))
-  if(id)return exportConcert(id,options,progress,signal)
-  const bank=await loadBank()
-  const render=stream=>renderPiano(song,held,options,bank,progress,signal,stream)
-  return flac?withFlac(signal,render):render()
+  progress(0)
+  return physicalJob({flac,events:song.events,duration:song.duration,value:options,held},signal,progress)
 }
