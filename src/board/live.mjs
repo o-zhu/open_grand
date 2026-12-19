@@ -20,11 +20,15 @@ export function mountLive(canvas,heardTime,parts,play,makeWorker){
   const paint=livePaint(canvas),field=new Float32Array(grid.nx*grid.nz)
   const history=new PlateHistory()
   const root=$('resonance'),replay=$('replay'),envelope=$('envelope')
-  let enabled=false,handle=0,changed=true,hover=null,signed=false,selected=60
+  let enabled=false,handle=null,changed=true,hover=null,signed=false,selected=60
   let worker,local,job,ready=false,epoch=0,budget=192
   let lastTime=-Infinity,lastFrame=0,lastPaint=0,ceiling=floor,peak=0
   let clip,origin=0,renderedNotes=[],clipAge=0
 
+  function wake(){
+    if(enabled&&handle===null)handle=requestAnimationFrame(draw)
+  }
+  function invalidate(){changed=true;wake()}
   function paintFrame(){
     // Preserve a brightness difference between a soft touch and a forte
     // attack, even after the peak follower has caught up with the decay.
@@ -35,7 +39,7 @@ export function mountLive(canvas,heardTime,parts,play,makeWorker){
   function resize(){
     if(!enabled)return
     paint.resize()
-    changed=true
+    invalidate()
   }
   const observer=new ResizeObserver(resize)
   function bridgeNotes(){
@@ -50,7 +54,7 @@ export function mountLive(canvas,heardTime,parts,play,makeWorker){
     signed=replaying
     epoch++;origin=performance.now()
     lastTime=-Infinity;peak=0;lastPaint=0;ceiling=signed?clip.reference:floor
-    field.fill(0);renderedNotes=[];changed=true
+    field.fill(0);renderedNotes=[];invalidate()
     root.dataset.mode=signed?'replay':'live'
     replay.setAttribute('aria-pressed',signed)
     envelope.setAttribute('aria-pressed',!signed)
@@ -88,6 +92,7 @@ export function mountLive(canvas,heardTime,parts,play,makeWorker){
       return
     }
     if(history.push(data)&&!signed)lastTime=-Infinity
+    wake()
   }
 
   function receive({values,elapsed}){
@@ -158,8 +163,11 @@ export function mountLive(canvas,heardTime,parts,play,makeWorker){
   }
   const silence=new Float32Array(field.length)
   function draw(now){
-    handle=requestAnimationFrame(draw)
+    handle=null
     if(changed)paintFrame()
+    // A quiet board sleeps until a new packet or user interaction.
+    if(!signed&&peak<=quiet&&(!history.size||heardTime()-history.time>=.065))return
+    wake()
     if(!ready||job||now-lastFrame<(reduced.matches?80:signed?15:20))return
     if(signed){
       const duration=(clip.n-1)*clip.dt
@@ -181,7 +189,7 @@ export function mountLive(canvas,heardTime,parts,play,makeWorker){
       lastFrame=now
       job={epoch,window:{n:0,dt:0},notes:[]}
       receive({values:silence})
-      if(peak<=quiet){field.fill(0);changed=true}
+      if(peak<=quiet){field.fill(0);invalidate()}
     }
   }
   function start(){
@@ -189,19 +197,19 @@ export function mountLive(canvas,heardTime,parts,play,makeWorker){
     enabled=true
     clearClip();display(false)
     resize();observer.observe(canvas);connect()
-    handle=requestAnimationFrame(draw)
+    wake()
   }
   function stop(){
     enabled=false;epoch++;ready=false;job=null
     worker?.terminate();worker=null
-    observer.disconnect();cancelAnimationFrame(handle)
+    observer.disconnect();cancelAnimationFrame(handle);handle=null
     history.reset();clearClip()
   }
   function select(midi,highlight=true){
     selected=midi
     canvas.setAttribute('aria-valuenow',midi)
     canvas.setAttribute('aria-valuetext',pitch(midi))
-    hover=highlight?midi:null;changed=true
+    hover=highlight?midi:null;invalidate()
   }
   canvas.onkeydown=e=>{
     if(signed||e.metaKey||e.ctrlKey||e.altKey)return
@@ -217,10 +225,10 @@ export function mountLive(canvas,heardTime,parts,play,makeWorker){
     const midi=paint.pick(e)
     if(hover===midi)return
     if(midi)select(midi)
-    else{hover=null;changed=true}
+    else{hover=null;invalidate()}
     canvas.style.cursor=midi?'pointer':''
   }
-  canvas.onblur=canvas.onpointerleave=()=>{hover=null;changed=true;canvas.style.cursor=''}
+  canvas.onblur=canvas.onpointerleave=()=>{hover=null;invalidate();canvas.style.cursor=''}
   canvas.onclick=e=>{
     const midi=!signed&&paint.pick(e)
     if(midi){select(midi);play(midi)}

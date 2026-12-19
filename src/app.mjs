@@ -25,6 +25,18 @@ const setRange=(id,v)=>{$(id).value=v;range($(id))}
 let stage,score,song,index=0,playing=false,at=0,tab='piano',pose='grand',board,sheet,scoreVersion=0,loadVersion=0,run=0
 let popup,notice,shift=false,octave=4,midiAccess,bouncing
 let slowTest=null,needsFrame=true,showLabels=true,lastAnimated=false
+// No display loop while the piano is at rest. Camera input, tray motion,
+// score transport and live keys all wake the same coalesced frame.
+let drawQueued=false
+function requestDraw(){
+  if(drawQueued||document.hidden)return
+  drawQueued=true
+  requestAnimationFrame(draw)
+}
+function invalidate(){
+  needsFrame=true
+  requestDraw()
+}
 let forceCache,strikeNotice,probeReady=false
 const forceMode=()=>tab==='action'&&$('driveMode').value==='force'
 const pedals={64:false,66:false,67:false}
@@ -33,7 +45,7 @@ const captured=new Set()
 const aux={soft:false,sostenuto:false,captured}
 let returnPose='side',preservePose=false
 const inspector=impactInspector((t,impact)=>{
-  if(slowTest){slowTest.stamp=slowTest.n.delay+t;slowTest.impact=impact;needsFrame=true}
+  if(slowTest){slowTest.stamp=slowTest.n.delay+t;slowTest.impact=impact;invalidate()}
 },async()=>{
   const test=slowTest
   try{
@@ -147,7 +159,7 @@ function deskButton(){
 $('deskControl').onclick=()=>{
   desk=!desk
   deskButton();stage?.setDesk(desk)
-  needsFrame=true
+  invalidate()
 }
 function positionLid(stop){
   lid=stop
@@ -159,7 +171,7 @@ function positionLid(stop){
   text('lidState',name)
   stage?.setLid(lid)
   deskButton()
-  needsFrame=true
+  invalidate()
 }
 $('lidControl').onclick=()=>positionLid(stops[lid][3])
 let swingFrame=0,coverTarget=0
@@ -175,7 +187,7 @@ function setCover(percent){
   $('uncover').setAttribute('aria-pressed',v===0)
   $('coverKeys').setAttribute('aria-pressed',v===100)
   stage?.setFallboard(v/100)
-  needsFrame=true
+  invalidate()
 }
 function moveCover(to){
   cancelAnimationFrame(swingFrame)
@@ -258,7 +270,7 @@ function selectPose(key){
   // A saved inspection link can leave the cover over the keys partway
   // through its swing. Restore a playable view on leaving that study.
   const leavingStudy=pose==='fallboard'&&key!=='fallboard'
-  pose=key;needsFrame=true;text('shot',(tab==='action'?actionViews:pianoViews)[key]);cameraTools();stage?.preset(key)
+  pose=key;invalidate();text('shot',(tab==='action'?actionViews:pianoViews)[key]);cameraTools();stage?.preset(key)
   if(leavingStudy){cancelAnimationFrame(swingFrame);coverButton(0);setCover(0)}
 }
 let starting=false
@@ -287,7 +299,7 @@ function stop(tail=false){
   run++;pointers.clear()
   if(playing)at=clamp(audio.position(),0,song.duration)
   starting=false;playing=false;audio.stop(tail);stateButton();inspector.clear();captured.clear()
-  live.clear();held.clear();midiAccess?.clearKeys();slowTest=null;needsFrame=true
+  live.clear();held.clear();midiAccess?.clearKeys();slowTest=null;invalidate()
 }
 async function play(){
   if(!song)return
@@ -303,7 +315,7 @@ async function play(){
     // Retain the lead-in for the key stroke. Skip only excess silence
     // before the first note of a featured performance on an initial Play.
     if(!at&&song.performanceID)at=Math.max(0,(song.strokes[0]?.start||0)-.10)
-    playing=true;audio.go(song,at,manualStops());syncPedals();stateButton()
+    playing=true;audio.go(song,at,manualStops());syncPedals();stateButton();invalidate()
   }catch(err){if(run===r){stop();fail(err)}}
 }
 function seek(t){
@@ -314,7 +326,7 @@ function seek(t){
   if(playing){live.clear();held.clear();midiAccess?.clearKeys();captured.clear()}
   at=clamp(t,0,song.duration)
   if(playing){audio.go(song,at,manualStops());syncPedals()}
-  elapsed();sheet?.update(at*song.tempo);needsFrame=true
+  elapsed();sheet?.update(at*song.tempo);invalidate()
 }
 function retime(){
   if(!score)return
@@ -363,7 +375,7 @@ async function engrave(){
 }
 async function show(view){
   if(tab==='action'&&slowTest)stop()
-  dismiss();tab=view;audio.watchBoard(view==='board');document.body.dataset.view=view
+  dismiss();tab=view;audio.watchBoard(view==='board',requestDraw);document.body.dataset.view=view
   if(vibrations)showVibrations(true)
   all('nav button').forEach(b=>pressed(b,b.dataset.view===view))
   const action=tab==='action'
@@ -375,13 +387,13 @@ async function show(view){
   else if(!board){
     const {mountBoard}=await import('./board/display.mjs')
     if(tab!=='board'||board)return
-    board=mountBoard($('board'),m=>tone(m,63,.95))
+    board=mountBoard($('board'),m=>tone(m,63,.95),requestDraw)
   }
   pose=action?'side':tab==='score'?'keys':'grand'
   text('shot',(action?actionViews:pianoViews)[pose])
   cameraTools();stage?.select(tab,pose)
   if(tab!=='action')stage?.setFallboard(+$('coverPosition').value/100)
-  needsFrame=true
+  invalidate()
 }
 $('play').onclick=()=>{dismiss();if(playing||starting)stop();else play()}
 for(const [id,step] of [['next',1],['previous',-1]])$(id).onclick=()=>choose((index+step+library.length)%library.length,playing)
@@ -431,14 +443,14 @@ function pressLive(m,v,duration,source='keys'){
     n.end=n.start+n.delay+duration;list.push([wait+duration,UP,m,0])
   }
   n.source=source
-  slowTest=null;live.set(id,n);audio.live(list,source);needsFrame=true
+  slowTest=null;live.set(id,n);audio.live(list,source);invalidate()
 }
 function releaseLive(m,controller=false){
   const n=live.get(liveId(m,controller))
   if(!n||Number.isFinite(n.end))return
   n.end=Math.max(audio.now(),n.start+n.delay+.008)
   audio.live([[Math.max(0,n.end-audio.now()),UP,m,0]],n.source)
-  needsFrame=true
+  invalidate()
 }
 async function tone(m,v=64,duration=.65){
   try{await audio.unlock();pressLive(m,v,duration)}catch(e){fail(e)}
@@ -468,7 +480,7 @@ function touched(e){
   if(id.startsWith('Shift')){
     shift=true
     if(slowTest?.manual&&slowTest.n.forward&&+pedals[64]<1)idleSingle()
-    audio.unlock().then(()=>{if(shift)audio.live([[0,PEDAL,64,1]])}).catch(fail);needsFrame=true;return
+    audio.unlock().then(()=>{if(shift)audio.live([[0,PEDAL,64,1]])}).catch(fail);invalidate();return
   }
   const pos=['KeyA','KeyW','KeyS','KeyE','KeyD','KeyF','KeyT','KeyG','KeyY','KeyH','KeyU','KeyJ','KeyK','KeyO','KeyL','KeyP','Semicolon'].indexOf(id)
   if(pos<0)return
@@ -483,7 +495,7 @@ function onRelease(e){
   if(id.startsWith('Shift')&&shift){
     shift=false
     if(slowTest?.manual&&slowTest.n.forward&&+pedals[64]<1)idleSingle()
-    audio.live([[0,PEDAL,64,+(pedals[64])]]);needsFrame=true
+    audio.live([[0,PEDAL,64,+(pedals[64])]]);invalidate()
   }
   if(held.has(id)){releaseLive(held.get(id));held.delete(id)}
 }
@@ -517,7 +529,7 @@ function forceStroke(){
 audio.primed.then(()=>{
   probeReady=true
   if(slowTest?.n.forward&&!slowTest.trace&&slowTest.n.forward.hit)idleSingle()
-  needsFrame=true
+  invalidate()
 }).catch(fail)
 function hitEvent(n,time){
   const event=[time,HIT,n.midi,n.speed]
@@ -593,7 +605,7 @@ function idleSingle(){
     inspector.clear()
   }
   if(slowTest&&!slowTest.manual||live.size||inspector.active)stop()
-  slowTest=single();setRange('travel',0);needsFrame=true
+  slowTest=single();setRange('travel',0);invalidate()
 }
 async function playSingle(){
   stop()
@@ -614,7 +626,7 @@ async function playSingle(){
       events.push([n.end*rate,UP,n.midi,0])
       syncPedals();audio.live(events)
     }
-    needsFrame=true
+    invalidate()
   }catch(e){fail(e)}
 }
 function driveControls(){
@@ -654,7 +666,7 @@ $('travel').oninput=()=>{
   inspector.clear()
   const val=+$('travel').value
   if(playing||!slowTest?.manual){stop();slowTest=single()}
-  slowTest.stamp=slowTest.length*val/1000;slowTest.impact=null;needsFrame=true
+  slowTest.stamp=slowTest.length*val/1000;slowTest.impact=null;invalidate()
 }
 function actionReadout(s){
   const p=s.forward
@@ -711,7 +723,7 @@ function settings(){
     aux.concert=concert
     priorVoice=voice
     if(tab==='action'&&!playing&&(inspector.active||slowTest?.manual))idleSingle()
-    needsFrame=true
+    invalidate()
   }
   icon($('mute').firstElementChild,+$('volume').value?'volume':'muted')
   $('mute').setAttribute('aria-label',+$('volume').value?'Mute':'Unmute')
@@ -759,7 +771,7 @@ function manualPedal(code,down){
     if(!down)captured.clear()
     else if(!pedals[66])for(const [m,s] of parts)if(m<=91&&s.key>=.39)captured.add(m)
   }
-  pedals[code]=down;pressed($(pedalButtons[code]),+code===64?down===1:!!down);needsFrame=true
+  pedals[code]=down;pressed($(pedalButtons[code]),+code===64?down===1:!!down);invalidate()
   audio.live([[0,PEDAL,+code,+code===64&&shift?1:+down]])
   if((+code===67||+code===64)&&slowTest?.n.forward)idleSingle()
   else if(+code===67&&inspector.active)inspectImpact(false)
@@ -890,9 +902,10 @@ let background
 document.addEventListener('visibilitychange',()=>{
   clearInterval(background)
   if(document.hidden)background=setInterval(updatePlayback,250)
+  else invalidate()
 })
 function draw(t){
-  requestAnimationFrame(draw)
+  drawQueued=false
   // Predict one display refresh, never accumulate animation time. A
   // dropped frame simply takes the pose at the new audio timestamp.
   const interval=t-lastFrame
@@ -911,6 +924,7 @@ function draw(t){
   const animate=playing||live.size>0||slowTest&&!slowTest.manual||travel.moving
   if(!animate&&!lastAnimated&&!needsFrame&&tab!=='board'){
     stage?.update(parts,pedal,time,lastSelected,false,aux)
+    if(stage?.pending())requestDraw()
     return
   }
   // Sample at the browser's refresh cadence, including live MIDI and
@@ -958,6 +972,7 @@ function draw(t){
   else stage?.update(parts,pedal,time,selected,!!animate||!!lastAnimated||needsFrame,aux)
   if(lastAnimated&&!animate)stage?.refresh()
   needsFrame=false;lastAnimated=animate
+  if(animate||stage?.pending())requestDraw()
 }
 let lastSelected=sample(single().n,0,false)
 const request=new URLSearchParams(location.search)
@@ -1000,8 +1015,8 @@ function gesture(midi,down,force){
   }).catch(fail)
 }
 makeStage(m=>m? tone(m,Math.max(1,+$('velocity').value)):playSingle(),fail,gesture,
-  code=>$(pedalButtons[code]).click()).then(s=>{
-  stage=s;stage.select(tab,pose);stage.setLights($('glint').checked);stage.labels(showLabels);needsFrame=true
+  code=>$(pedalButtons[code]).click(),requestDraw).then(s=>{
+  stage=s;stage.select(tab,pose);stage.setLights($('glint').checked);stage.labels(showLabels);invalidate()
   stage.setLid(lid,false)
   stage.setDesk(desk,false)
   if(tab==='piano')setCover($('coverPosition').value)
@@ -1009,4 +1024,4 @@ makeStage(m=>m? tone(m,Math.max(1,+$('velocity').value)):playSingle(),fail,gestu
   console.error(e);say('3D graphics are unavailable. You can still listen and follow the score.',8000)
   document.body.dataset.scene='fallback'
 })
-requestAnimationFrame(draw)
+requestDraw()

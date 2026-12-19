@@ -126,14 +126,20 @@ export function optics(renderer,scene,objects,uniforms,solids=[],clipped){
     boardFace.z<0&&(name==='rest'||name==='lid')
   const topView=name=>lidParts.includes(name)||name==='rest'||name==='case'
   const feet=name=>name==='case'||name==='pedals'
-  // The rim sees only casework, lid and desk. The floor also sees the
-  // pedal assembly. Reuse these two targets only at an identical camera
-  // pose. The lid and fallboard always follow the playing strings and keys.
-  const pedals=new T.Vector3()
-  function invalidate(){rim.view=stage.view=null}
+  // The floor sees the pedals. The fallboard also sees the keys, but
+  // continuing string vibrations alone do not change its reflection.
+  const reflectedKeys=new Float32Array(88),boardPose=new T.Matrix4()
+  const pedals=new T.Vector3(),reflectedPedals=new T.Vector3()
+  function sameKeys(){
+    if(!boardPose.equals(objects.board.matrixWorld))return false
+    for(let i=0;i<88;i++)if(reflectedKeys[i]!==uniforms.notes.value[i*4])return false
+    return true
+  }
+  function invalidate(){rim.view=stage.view=board.view=null}
   renderer.domElement?.addEventListener?.('webglcontextrestored',invalidate)
   let busy=false
-  scene.onBeforeRender=(r,_,main)=>{
+  scene.onBeforeRender=(r,_,main)=>prepare(r,main)
+  function prepare(r,main,layers){
     if(busy||!main.isPerspectiveCamera||uniforms.mirrorOffset.value.lengthSq()>0)return
     updateLeaf()
     updateBoard(main.position)
@@ -147,12 +153,13 @@ export function optics(renderer,scene,objects,uniforms,solids=[],clipped){
     function draw(plane,which,rect,enabled){
       const {camera,n,d,M,target,corners}=plane
       if(n.dot(main.position)+d<.0001||!objects[which].visible||!receiverCrop(corners,pv,rect,plane===board))return null
-      const cache=plane===rim||plane===stage
+      const cache=plane===rim||plane===stage||plane===board&&layers?.available
+      const levers=plane===stage?pedals:reflectedPedals
       if(cache&&plane.view?.equals(pv)){
-        if(plane===rim||pedals.equals(uniforms.levers.value)&&stage.lift===uniforms.trayLift.value&&
-          stage.travel===uniforms.shiftTravel.value)return target.texture
+        if(plane===rim||levers.equals(uniforms.levers.value)&&plane.lift===uniforms.trayLift.value&&
+          plane.travel===uniforms.shiftTravel.value&&(plane!==board||sameKeys()))return target.texture
       }
-      if(cache)plane.view=null
+      plane.view=null
       const hidden=[]
       for(const o of scene.children)if(o.visible&&!enabled(o.name)){
         o.visible=false;hidden.push(o)
@@ -171,12 +178,17 @@ export function optics(renderer,scene,objects,uniforms,solids=[],clipped){
         clip.value.set(n.x,n.y,n.z,d)
         viewport.value.set(target.width,target.height)
         r.setRenderTarget(target)
-        r.render(scene,camera)
+        if(plane===leaf&&layers?.available)layers.draw(camera,'lid')
+        else r.render(scene,camera)
         if(cache)plane.view=pv.clone()
-        if(plane===stage){
-          pedals.copy(uniforms.levers.value)
-          stage.lift=uniforms.trayLift.value
-          stage.travel=uniforms.shiftTravel.value
+        if(cache&&plane!==rim){
+          levers.copy(uniforms.levers.value)
+          plane.lift=uniforms.trayLift.value
+          plane.travel=uniforms.shiftTravel.value
+          if(plane===board){
+            boardPose.copy(objects.board.matrixWorld)
+            for(let i=0;i<88;i++)reflectedKeys[i]=uniforms.notes.value[i*4]
+          }
         }
         return target.texture
       }finally{for(const o of hidden)o.visible=true}
@@ -196,10 +208,22 @@ export function optics(renderer,scene,objects,uniforms,solids=[],clipped){
       busy=false
     }
   }
+  // Compute reflections once with the complete scene, before splitting
+  // the main view into static and live geometry. Nested draws skip this hook.
+  function drawCached(camera,index,layers){
+    scene.updateMatrixWorld()
+    camera.updateMatrixWorld()
+    prepare(renderer,camera,layers)
+    busy=true
+    try{
+      if(layers.available)layers.draw(camera,index)
+      else renderer.render(scene,camera)
+    }finally{busy=false}
+  }
   function dispose(){
     renderer.domElement?.removeEventListener?.('webglcontextrestored',invalidate)
     for(const p of [leaf,board,rim,stage])p.target.dispose()
     scene.onBeforeRender=()=>{}
   }
-  return {dispose,invalidate}
+  return {dispose,invalidate,drawCached}
 }

@@ -60,8 +60,8 @@ export function sampling(renderer){
     if(alpha<=0||size.x!==still.image.width||size.y!==still.image.height)forget()
     else blend(still,alpha)
   }
-  function draw(scene,camera,count,offset){
-    if(count===1){renderer.render(scene,camera);return}
+  function draw(scene,camera,count,offset,render=i=>renderer.render(scene,camera)){
+    if(count===1){render(0);return}
     renderer.getDrawingBufferSize(size)
     if(buffer?.image.width!==size.x||buffer.image.height!==size.y){
       buffer?.dispose()
@@ -79,7 +79,7 @@ export function sampling(renderer){
         // One set of mirrors per frame. Account for the sample offset
         // when looking up the two screen-projected receivers.
         offset.set(x-grid[0][0],y-grid[0][1])
-        renderer.render(scene,camera)
+        render(i)
         if(i>0)blend(buffer,i/(i+1))
         if(i+1<grid.length)renderer.copyFramebufferToTexture(buffer)
       }

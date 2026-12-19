@@ -15,6 +15,7 @@ import {picker,spoonPicker} from './pick.mjs';
 import {stage} from './floor.mjs';
 import {surfaceGrain} from './surface.mjs';
 import {sampling} from './sampling.mjs';
+import {stationary} from './stationary.mjs';
 
 const pose=(position,target,fov,minAspect)=>({position,target,fov,minAspect});
 export const presets={
@@ -88,6 +89,8 @@ export async function createInstrument(renderer,onProgress=()=>{}){
   const solids=scene.children.filter(o=>o.material===surface)
   const mirrors=optics(renderer,scene,objects,uniforms,solids,clipped);
   const samples=sampling(renderer);
+  const layers=stationary(renderer,scene);
+  const drawLayer=i=>mirrors.drawCached(camera,i,layers);
   let motion,disposed=false
   function prepareMotion(){
     return navigationMeshes(scene).then(meshes=>{
@@ -95,11 +98,14 @@ export async function createInstrument(renderer,onProgress=()=>{}){
       else motion=meshes
     }).catch(()=>{}) // A stale optional index should never disable the piano.
   }
-  function draw(count=1,alpha=0,moving=false){
+  function draw(count=1,alpha=0,moving=false,stable=false){
     uniforms.deskPresent.value=Number(objects.rest.visible);
     if(moving)motion?.use(true)
     try{
-      samples.draw(scene,camera,count,uniforms.mirrorOffset.value);
+      // On a cutaway bench with very little static geometry the extra
+      // full-screen pass would cost more than drawing the rails again.
+      const cache=stable&&!moving&&count<=2&&objects.cast.visible&&layers?.fits(count)&&!renderer.getRenderTarget();
+      samples.draw(scene,camera,count,uniforms.mirrorOffset.value,cache?drawLayer:undefined);
       samples.dissolve(alpha);
     }finally{
       if(moving)motion?.use(false)
@@ -116,9 +122,13 @@ export async function createInstrument(renderer,onProgress=()=>{}){
     c.far=Math.max(12,d+9);
     c.updateProjectionMatrix();
   }
-  function setLid(position){lid.setLid(position);mirrors.invalidate()}
-  function setDesk(on){lid.setDesk(on);mirrors.invalidate()}
-  function setHighlight(on){uniforms.highlight.value=Number(!!on);}
+  function invalidate(){mirrors.invalidate();layers?.invalidate()}
+  function setLid(position){lid.setLid(position);invalidate()}
+  function setDesk(on){lid.setDesk(on);invalidate()}
+  function setHighlight(on){
+    uniforms.highlight.value=Number(!!on);
+    mirrors.invalidate();
+  }
   const choose=picker(objects,scene,renderer.domElement,keys,notes);
   const pedalAt=spoonPicker(objects.pedals,sustain,uniforms);
   let open=false,rankVisible=false,exploded=false,turned=false,soft=0,travel=0;
@@ -135,7 +145,7 @@ export async function createInstrument(renderer,onProgress=()=>{}){
     objects.board.matrixWorldNeedsUpdate=true;
   }
   function setOpenwork(visible,name){
-    mirrors.invalidate()
+    invalidate()
     if(!['grand','lacquer','keys','fallboard'].includes(name)&&cover)setFallboard(0);
     const section=visible&&name==='hammers',back=visible&&name==='checks';
     exploded=visible&&name==='exploded';
@@ -171,9 +181,12 @@ export async function createInstrument(renderer,onProgress=()=>{}){
     const bench=visible&&benches[name];
     if(bench)for(const o of scene.children)o.visible=bench.includes(o);
     objects.shiftstop.visible=objects.blocks.visible;
+    if(!objects.cast.visible)layers?.release();
   }
   function update(sounding,pedal,time,aux={}){
+    const prior=travel
     soft=Number(!!aux.soft);travel=soft*shiftMm(aux.concert);
+    if(prior!==travel)layers?.invalidate();
     const sostenuto=!!aux.sostenuto;
     uniforms.levers.value.set(soft,Number(sostenuto),Number(aux.depth??pedal));
     uniforms.trayLift.value=Number(pedal);
@@ -203,7 +216,7 @@ export async function createInstrument(renderer,onProgress=()=>{}){
   }
   function pick(raycaster){return turned||cover>0?null:choose(raycaster,open,rankVisible,exploded);}
   function dispose(){
-    disposed=true;motion?.dispose();mirrors.dispose();samples.dispose();ambient.dispose();timber.dispose();wireLight.dispose();deskLight.dispose();micro.dispose();array.dispose();
+    disposed=true;motion?.dispose();layers?.dispose();mirrors.dispose();samples.dispose();ambient.dispose();timber.dispose();wireLight.dispose();deskLight.dispose();micro.dispose();array.dispose();
     for(const o of scene.children){o.geometry.dispose();if(o.material!==surface)o.material.dispose();}
     clipped.dispose();surface.dispose();scene.clear();
   }

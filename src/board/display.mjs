@@ -146,7 +146,7 @@ const excitation=Array.from({length:88},(_,key)=>{
   })
 })
 
-export function mountBoard(element, onAudition) {
+export function mountBoard(element, onAudition, requestDraw=()=>{}) {
   const container=document.createElement('div')
   element.append(container)
   const root=container.attachShadow({mode:'open'})
@@ -239,7 +239,7 @@ export function mountBoard(element, onAudition) {
   }
   dropdown.onchange=()=>change(Number(dropdown.value))
   for(const button of root.querySelectorAll('[data-shift]')) button.onclick=()=>change(index+Number(button.dataset.shift))
-  follow.onclick=()=>{following=!following; tracker.reset(); total=0; refresh()}
+  follow.onclick=()=>{following=!following; tracker.reset(); total=0; refresh(); requestDraw()}
   const play=midi=>{
     selected=midi
     hover=undefined

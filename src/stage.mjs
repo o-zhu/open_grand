@@ -39,10 +39,13 @@ function landmarks(model,name,w,h){
   }
   return pts
 }
-export async function makeStage(onPlay,onError,gesture,onPedal){
+export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{}){
   const canvas=$('stage'),space=$('space'),poster=$('poster')
   const captions=annotations($('leaders'),canvas)
-  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
+  // Both profiles use the browser's WebGL 2 implementation. The Windows
+  // profile avoids a second full geometry pass and forced Retina scaling.
+  const windows=navigator.userAgentData?.platform==='Windows'||/^Win/i.test(navigator.platform)||/\bWindows\b/i.test(navigator.userAgent)
+  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,stencil:true,powerPreference:'high-performance'})
   renderer.setClearColor(0,0);renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=1;renderer.outputColorSpace=T.SRGBColorSpace
   const instrument=await createInstrument(renderer)
@@ -50,11 +53,15 @@ export async function makeStage(onPlay,onError,gesture,onPedal){
   // Keep the quality choice for the lifetime of the stage. Coarse-pointer
   // devices and smaller CPUs keep the native multisampling and analytical
   // wire filter without the cost of another geometry pass.
-  const passes=matchMedia('(pointer: coarse)').matches||(navigator.hardwareConcurrency||4)<=4?1:2
+  const passes=windows||matchMedia('(pointer: coarse)').matches||(navigator.hardwareConcurrency||4)<=4?1:2
   let action,model=instrument,name='grand',tab='piano',orbit,active=false,dirty=true,labels=true
   let w=0,h=0,benchHeight=0,focus=null,pointer=null,frame=0,lastLabel=0,lost=false,fade=0
   const ray=new T.Raycaster()
-  const dirtyIt=()=>{dirty=true}
+  const dirtyIt=()=>{
+    if(dirty)return
+    dirty=true
+    requestDraw()
+  }
   function interrupt(){
     focus=null;fade=0
     instrument.forget()
@@ -64,7 +71,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal){
     // Wheel events can begin and end within a single frame. Do not
     // change detail on pointer-down unless the camera actually moved.
     if(active)movingUntil=performance.now()+140
-    dirty=true
+    dirtyIt()
   }
   function controls(){
     orbit?.dispose()
@@ -74,8 +81,8 @@ export async function makeStage(onPlay,onError,gesture,onPedal){
     orbit.enableDamping=false
     orbit.zoomSpeed=.76;orbit.rotateSpeed=.76;orbit.panSpeed=.85
     orbit.addEventListener('change',cameraChanged)
-    orbit.addEventListener('start',()=>{interrupt();active=true;dirty=true})
-    orbit.addEventListener('end',()=>{active=false;dirty=true})
+    orbit.addEventListener('start',()=>{interrupt();active=true;dirtyIt()})
+    orbit.addEventListener('end',()=>{active=false;dirtyIt()})
   }
   function targetFov(preset,inset=0){
     const min=preset.minAspect??preset.aspect??1.4
@@ -95,12 +102,12 @@ export async function makeStage(onPlay,onError,gesture,onPedal){
     c.fov=targetFov(preset,inset)
     if(inset)c.setViewOffset(w,h,0,inset/2,w,h)
     else c.clearViewOffset()
-    dirty=true
+    dirtyIt()
   }
   let resizePending=true
   function size(){
     w=canvas.clientWidth;h=canvas.clientHeight
-    if(!w||!h)return
+    if(!w||!h){dirty=false;return}
     resizePending=true
     captions.invalidate()
     fit()
@@ -113,7 +120,8 @@ export async function makeStage(onPlay,onError,gesture,onPedal){
     // Changing the backing store at pointer-down previously shifted every
     // highlight, even when the camera matrix stayed exactly the same.
     const maxSide=renderer.capabilities.maxTextureSize
-    const ratio=Math.min(Math.max(2,devicePixelRatio),2.75,Math.sqrt(6291456/(w*h)),maxSide/Math.max(w,h))
+    const dpr=windows?Math.min(1.25,Math.max(1,devicePixelRatio)):Math.min(2.75,Math.max(2,devicePixelRatio))
+    const ratio=Math.min(dpr,Math.sqrt((windows?2073600:6291456)/(w*h)),maxSide/Math.max(w,h))
     if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
       renderer.setDrawingBufferSize(w,h,ratio)
   }
@@ -143,7 +151,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal){
     instrument.setLid(position)
     lid=position
     if(cross)dissolve()
-    dirty=true
+    dirtyIt()
   }
   function setDesk(on,animate=true){
     if(on===desk)return
@@ -152,7 +160,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal){
     desk=on
     instrument.setDesk(desk)
     if(cross)dissolve()
-    dirty=true
+    dirtyIt()
   }
   function setFallboard(closure){
     if(model!==instrument)return
@@ -197,7 +205,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal){
       c.position.fromArray(p.position);orbit.target.fromArray(p.target)
       if(cross)dissolve()
     }
-    orbit.update();dirty=true
+    orbit.update();dirtyIt()
   }
   function select(view,pose){
     releaseAll()
@@ -210,7 +218,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal){
     captions.clear()
     name=pose;size();preset(pose,false)
   }
-  // On fast displays keep at most two submissions in flight. A zero
+  // Keep at most two submissions in flight on fast displays or Windows. A zero
   // timeout probes completion without waiting for the GPU. Drop the
   // obsolete pose if busy and retry from the audio clock next refresh.
   const gl=renderer.getContext(),pending=[]
@@ -224,12 +232,15 @@ export async function makeStage(onPlay,onError,gesture,onPedal){
     if(lost||tab==='board'||!w||!h)return
     const t=performance.now()
     if(!dirty&&!force&&!focus&&!(refine&&t>=movingUntil))return
-    if(busy(aux.fastDisplay)){dirty=true;return}
+    const throttle=windows||aux.fastDisplay
+    if(busy(throttle)){dirty=true;return}
     if(resizePending)allocate()
-    if(focus){focus(t);if(!focus)dirty=true}
+    // OrbitControls already applies input events synchronously (no
+    // damping). Recomputing a stationary orbit every frame can drift by
+    // a few ulps, defeating exact camera-matrix comparisons.
+    if(focus){focus(t);orbit.update();if(!focus)dirty=true}
     if(model===action)model.update(selected.midi,{soft:aux.soft,concert:aux.concert,...selected})
     else model.update(notes,pedal,time,aux)
-    orbit.update()
     model.prepareCamera?.()
     if(model===instrument){
       // Project the target-plane scale in CSS pixels, retaining the
@@ -237,10 +248,10 @@ export async function makeStage(onPlay,onError,gesture,onPedal){
       const span=2*orbit.target.distanceTo(model.camera.position)*Math.tan(model.camera.fov*Math.PI/360)
       const wide=name==='grand'||name==='exploded'||name==='underside'
       refine=wide&&t<movingUntil&&span>1.75&&span/h>.0013
-      instrument.draw(passes,fade,refine)
+      instrument.draw(passes,fade,refine,!focus&&t>=movingUntil)
     }
     else renderer.render(model.scene,model.camera)
-    if(aux.fastDisplay){
+    if(throttle){
       const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
       if(sync)pending.push(sync)
     }
@@ -255,9 +266,9 @@ export async function makeStage(onPlay,onError,gesture,onPedal){
   controls();size();preset('grand',false)
   const observer=new ResizeObserver(size)
   observer.observe(canvas);observer.observe($('workshop'))
-  document.fonts.ready.then(()=>{captions.invalidate();dirty=true})
+  document.fonts.ready.then(()=>{captions.invalidate();dirtyIt()})
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();pending.length=0;lost=true;onError('Graphics interrupted. Waiting for the device to recover.')})
-  canvas.addEventListener('webglcontextrestored',()=>{lost=false;dirty=true})
+  canvas.addEventListener('webglcontextrestored',()=>{lost=false;dirty=true;requestDraw()})
   function pick(e,pedal=false){
     const rect=canvas.getBoundingClientRect()
     ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},model.camera)
@@ -309,5 +320,6 @@ export async function makeStage(onPlay,onError,gesture,onPedal){
     if(midi>=21&&midi<=108)onPlay(midi)
   })
   return {select,preset,setLid,setDesk,setFallboard,update,refresh:dirtyIt,
-    setLights:v=>{instrument.setHighlight(v);dirty=true},labels:v=>{labels=v;captions.clear();dirty=true}}
+    pending:()=>!lost&&tab!=='board'&&w>0&&h>0&&(dirty||!!focus||refine),
+    setLights:v=>{instrument.setHighlight(v);dirtyIt()},labels:v=>{labels=v;captions.clear();dirtyIt()}}
 }

@@ -35,7 +35,23 @@ The 3D view follows the browser’s animation callbacks. On fast displays,
 the [stage](../src/stage.mjs) checks GPU completion before submitting a
 third frame. If both earlier frames are still in flight, it skips the
 obsolete pose. Each new pose samples the audio clock independently.
-The display cadence never sets the audio sample rate.
+The display cadence never sets the audio sample rate. When the piano
+and camera are at rest the app stops requesting animation frames.
+Input, transport changes, resizing and the pedal mechanism wake it again.
+
+Both graphics profiles use WebGL 2. Windows requests one spatial pass
+with browser antialiasing at up to 1.25 device pixels per CSS pixel and
+about 2.1 million pixels. It also checks outstanding GPU work at ordinary
+refresh rates. Other desktops keep the original display settings.
+
+With a stationary camera, [the renderer](../src/instrument/stationary.mjs)
+stores color and depth for static parts of the piano and lid reflection.
+The moving keys, strings, dampers and pedals still draw against that depth.
+Camera, assembly, lighting or size changes invalidate the affected layers.
+The full render path remains available on devices with incompatible depth
+buffers or insufficient cache space. Small differences can occur along
+antialiased edges. Run `node tests/stage-performance.mjs` to compare
+rendering work and pixels or `node tests/idle.mjs` to check sleep and wake.
 
 During wide orbits, pans and zooms in Grand, Underside and Exploded views,
 the renderer can draw fewer triangles inside the instrument. It keeps
