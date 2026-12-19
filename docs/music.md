@@ -11,9 +11,10 @@ a note or the piano roll to seek.
 | Chopin · Sonata No. 2 in B-flat minor, Op. 35, all four movements | [Krystian Zimerman](https://www.youtube.com/watch?v=8G0g5TbkyE0) | [MIDI piano roll](../assets/score/zimerman-op35.mid) |
 | Bach · Prelude and Fugue in C minor, BWV 847 | [Víkingur Ólafsson at Harpa, Reykjavík](https://www.youtube.com/watch?v=CGVL5j6BEKs) | [MusicXML](../assets/score/bach-bwv847.musicxml) |
 | Mendelssohn · Song Without Words in F-sharp minor, Op. 67 No. 2 | [Yuja Wang at the Wiener Konzerthaus](https://www.youtube.com/watch?v=mGaruN5VZPA) | [MusicXML](../assets/score/mendelssohn-op67-2.musicxml) |
+| Tchaikovsky · *The Nutcracker Suite*, arr. Mikhail Pletnev | [Yeol Eum Son](https://www.youtube.com/watch?v=TCXFbH2rDtI) | [MIDI piano roll](../assets/score/tchaikovsky-nutcracker.mid) |
 | *Vesper Bells* · Étude in D-flat major | Original 16-bar miniature for this piano | [MusicXML](../assets/score/vesper-bells.musicxml) |
 
-The five studies estimate note timing, touch and pedaling in MIDI. The
+The six studies estimate note timing, touch and pedaling in MIDI. The
 release excludes the reference audio. Listen around 57 seconds
 into *Clair de lune*. Seven notes of a G-flat chord unfold over about 169 ms.
 The Moonlight example in **Inside the sound** brings them together so you
@@ -21,7 +22,16 @@ can compare the hammer attacks. For the sonata, selected attacks, dynamics
 and pedal changes were re-estimated for Lune II. The original unprocessed
 peak levels are unknown.
 
-Run `npm run midi` to write the five performance studies, their checksums,
+[*The Nutcracker Suite*](https://open-grand.zhuou557737.chatgpt.site/?piece=nutcracker)
+plays as a single track. The Dance of the Sugar Plum Fairy leads to
+[Tea (Chinese Dance)](https://open-grand.zhuou557737.chatgpt.site/?piece=nutcracker&t=120&view=score)
+and the [Pas de deux](https://open-grand.zhuou557737.chatgpt.site/?piece=nutcracker&t=200&view=score).
+At [3:35](https://open-grand.zhuou557737.chatgpt.site/?piece=nutcracker&t=215&view=score)
+and [3:50](https://open-grand.zhuou557737.chatgpt.site/?piece=nutcracker&t=230&view=score),
+follow the longer melody notes across the short, quiet figures below.
+The reviewed Piano Fit transcription contains 6,053 attacks and 175 sustain pedal holds.
+
+Run `npm run midi` to write the six performance studies, their checksums,
 durations and notices to `outputs/MIDI/`. Each file preserves the exact
 events used for playback. The original miniature is stored in MusicXML.
 
@@ -36,8 +46,8 @@ Selecting another piece can still require a score download.
 **Sound → Reset sound** restores neutral voicing, Concert hall,
 100% reflections and 10% sustain depth. Choose Dry piano to bypass the room.
 The [MIDI exporter](../tools/midi.mjs) checks each featured study against
-its [source checksum](../src/score/studies.json). The notes, timings and
-pedals are unchanged from the Lune II performances.
+its [source checksum](../src/score/studies.json). The five studies carried over from Lune II
+retain their original notes, timings and pedal changes.
 
 ## Bring your own music
 
@@ -51,13 +61,13 @@ To include a piece in your own build, use a file you can redistribute.
 
 1. Place `study.mid` or `study.musicxml` in [assets/score](../assets/score/)
    and record its credits in the [score notices](../assets/score/NOTICE.txt).
-2. Add a unique entry to [repertoire](../src/score/score.mjs). For example,
+2. Add a unique entry to [studies](../src/score/score.mjs) before the closing *Vesper Bells*. For example,
    use `{id:'study', title:'Study', composer:'Your name', catalogue:'Op. 1', file:'study.mid'}`.
    Omit `performanceID` to use ordinary score playback.
 3. Run `npm ci` and `npm run dev`. Open `/?piece=study` on the local server.
-   Check the first and last notes, seeking and pedal changes. For a seventh
-   piece, update the count in the [offline packager](../tools/portable.mjs)
-   and the [score](../tests/score.mjs), [timing](../tests/chords.mjs) and
+   Check the first and last notes, seeking, pedal changes and the pause
+   before the next piece. Update the [score](../tests/score.mjs),
+   [timing](../tests/chords.mjs) and
    [onset](../tests/onsets.mjs) expectations.
 
 ## Credits and scope

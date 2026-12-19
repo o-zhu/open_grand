@@ -20,14 +20,21 @@ function performanceTrack({midi,cues}) {
   return {notes,pedals,continuousPedals,duration,cues:cues.map(([index,q,time])=>({index,q,time}))}
 }
 
-export const repertoire = [
+const studies = [
   { id:'debussy', performanceID:'pires', title:'Clair de lune', composer:'Claude Debussy', catalogue:'Suite bergamasque, L. 75 · III', file:'debussy-clair-de-lune.mxl' },
   { id:'chopin', performanceID:'cho', title:'Prelude in E minor', composer:'Frédéric Chopin', catalogue:'Op. 28, No. 4', file:'chopin-prelude-op28-4.mxl' },
   { id:'zimerman', performanceID:'zimerman', title:'Piano Sonata No. 2', composer:'Frédéric Chopin', catalogue:'B-flat minor, Op. 35 · I–IV', file:'zimerman-op35.mid' },
   { id:'bach', performanceID:'bach', title:'Prelude & Fugue in C minor', composer:'J. S. Bach', catalogue:'WTC I · BWV 847', file:'bach-bwv847.musicxml' },
   { id:'mendelssohn', performanceID:'wang', title:'Song Without Words', menuTitle:'Song Without Words · Op. 67 No. 2', composer:'Felix Mendelssohn', catalogue:'F-sharp minor, Op. 67 No. 2', file:'mendelssohn-op67-2.musicxml' },
-  { id:'bells', title:'Vesper Bells', composer:'6.3 Astra Original', catalogue:'Étude in D-flat major', file:'vesper-bells.musicxml' },
+  { id:'nutcracker', performanceID:'son', title:'The Nutcracker Suite', composer:'P. I. Tchaikovsky', catalogue:'Three dances · arr. Mikhail Pletnev', file:'tchaikovsky-nutcracker.mid' },
 ]
+const finale = { id:'bells', title:'Vesper Bells', composer:'6.3 Astra Original', catalogue:'Étude in D-flat major', file:'vesper-bells.musicxml' }
+
+// Vesper Bells closes the program even when the listener adds a local file.
+export function playlist(imported) {
+  return imported ? [...studies, imported, finale] : [...studies, finale]
+}
+export const repertoire = playlist()
 
 const maxSize = 16 * 1024 * 1024
 function xmlDocument(bytes) {

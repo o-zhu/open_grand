@@ -70,7 +70,7 @@ const summary=levels.map((db,i)=>{
   return {db,median:q(.5),p95:q(.95),max:q(1)}
 })
 console.log(JSON.stringify({chords:spreads.length,gestures:memo.size,units:'ms',opening,roll,summary}))
-assert.equal(spreads.length,190)
+assert.equal(spreads.length,214)
 assert.equal(opening.length,5)
 assert(summary[0].p95<6)
 assert(summary[0].max<12)

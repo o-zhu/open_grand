@@ -15,7 +15,8 @@ const pack=s=>gzipSync(s,{level:9}).toString('base64')
 const js=JSON.stringify
 const data=(mime,file)=>'data:'+mime+';base64,'+b64(file)
 const music=repertoire.map(p=>'score/'+p.file)
-assert.equal(music.length,6)
+assert.equal(new Set(music).size,music.length)
+assert.equal(repertoire.at(-1).id,'bells')
 assert(music.every(f=>/^score\/[\w-]+\.(mxl|musicxml|mid)$/.test(f)))
 const art=['grand.bin','light.bin','rank.bin','motion.bin'].map(f=>'instrument/'+f)
 

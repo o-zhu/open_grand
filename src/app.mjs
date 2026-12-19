@@ -5,7 +5,7 @@ import {pitch as nameOf} from './pitch.mjs'
 import {icon} from './icons.mjs'
 import {impactInspector} from './impact.mjs'
 import {attachCredit,performer} from './performance-credits.mjs'
-import {repertoire,loadScore,mountScore} from './score/score.mjs'
+import {repertoire,playlist,loadScore,mountScore} from './score/score.mjs'
 import {pedalMotion,damperLift,midiSustain} from './action/pedals.mjs'
 import {strike,stateAt} from './action/action.mjs'
 import {forwardPress} from './action/force.mjs'
@@ -61,7 +61,7 @@ const inspector=impactInspector((t,impact)=>{
   if(tab==='action'&&pose==='contact'&&!preservePose)selectPose(returnPose)
 })
 const live=new Map(),held=new Map(),parts=new Map(),pointers=new Map()
-const library=[...repertoire]
+let library=repertoire
 function say(s,delay=3900){
   clearTimeout(notice);text('toast',s);$('toast').hidden=false
   notice=setTimeout(()=>$('toast').hidden=true,delay)
@@ -345,7 +345,11 @@ async function choose(i,resume=false,file=null,from=0){
     if(ticket!==loadVersion)return
     loadingPiece=false
     stop()
-    if(file){i=repertoire.length;library[i]={title:loaded.title,composer:loaded.composer,score:file}}
+    if(file){
+      const item={title:loaded.title,composer:loaded.composer,score:file}
+      library=playlist(item)
+      i=library.indexOf(item)
+    }
     index=i;score=loaded;at=0
     if(popup==='pieces')buildLibrary()
     text('title',score.title);text('composer',score.composer);attachCredit($('library'),score.id)
@@ -887,13 +891,17 @@ function scorePedal(cc){
 const currentPedal=()=>scorePedal(64)?.down||false
 const moveTray=pedalMotion()
 let lastFrame=0,frameMs=1000/60
+const betweenPieces=3 // seconds of natural decay before automatic advance
 function updatePlayback(){
   if(!playing)return
-  at=clamp(audio.position(),0,song.duration)
+  // Hold the playhead at the last release while the audio clock keeps running.
+  // Seeking or changing pieces immediately replaces that clock.
+  const time=audio.position()
+  at=clamp(time,0,song.duration)
   if(at>=song.duration&&!loadingPiece){
     if(loop){seek(0);return}
-    if(index+1<library.length)choose(index+1,true)
-    else{stop(true);at=song.duration}
+    if(index+1===library.length){stop(true);at=song.duration}
+    else if(time>=song.duration+betweenPieces)choose(index+1,true)
   }
   elapsed();sheet?.update(at*song.tempo)
 }
