@@ -43,7 +43,9 @@ We fitted the model to the previous desktop Lune II Live sound. At the 440 calib
 
 [One-page PDF](docs/lune/Lune-Physical-fit.pdf) · [Measurements and reproduction](docs/lune/) · [How the solver works](docs/engines.md) · [Archived engines](https://github.com/o-zhu/open_grand/tree/archive/pre-lune-physical)
 
-The [performance studies](docs/music.md) estimate timing, dynamics and pedaling from listening references. The motion, force and live soundboard displays use the same event clock as the sound. The [mechanical study](https://open-grand.zhuou557737.chatgpt.site/methods.html) lets you isolate the contributions to a modeled strike.
+The [performance studies](docs/music.md) estimate timing, dynamics and pedaling from listening references. Lune Physical generates the sound from those events.
+
+[Inside the sound](https://open-grand.zhuou557737.chatgpt.site/methods.html) lets you hear five parts of a strike in the separate [mechanical model](docs/acoustics.md) that drives the action and soundboard displays. **Full piano** combines those five parts. The study’s **Concert hall** uses a measured room response. The main piano calculates its own reflections in real time.
 
 ## Run locally
 
@@ -75,8 +77,8 @@ The offline file includes all six scores and runs without a server. See [buildin
 | [3D instrument](docs/instrument.md) | Case, plate, scale, action assembly, lighting and geometry checks |
 | [Action](docs/action.md) | Touch, escapement, repetition, damping and the force experiment |
 | [Acoustics](docs/acoustics.md) · [Soundboard](docs/board.md) | Contact, vibrating wires, coupled modes, radiation and validation limits |
-| [Engines](docs/engines.md) · [Music](docs/music.md) | Modal synthesis, MIDI, score following, seeking, room and export |
-| [Validation](docs/validation.md) · [Calibration data](docs/calibration.json) | Numerical checks and the comparison with recorded notes and chords |
+| [Lune Physical](docs/engines.md) · [Music](docs/music.md) | Modal synthesis, MIDI, score following, seeking, room and export |
+| [Mechanical study](docs/validation.md) · [Calibration data](docs/calibration.json) | Numerical checks and comparisons with recorded notes and chords |
 | [Making the launch film](docs/film.md) | Render the same moving instrument from the score clock |
 
 ## Support Open Grand

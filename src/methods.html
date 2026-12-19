@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#16120f">
-<meta name="description" content="Play the five parts of a simulated concert grand separately. Inspect the physics, calibration, reference recordings and limits of Open Grand.">
+<meta name="description" content="How Lune Physical generates a piano sound without audio samples. Explore the 88-key fit and hear five parts of a strike in a separate mechanical study.">
 <title>Inside the sound · Open Grand</title>
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48 64x64">
 <link rel="icon" type="image/png" sizes="32x32" href="grand-32.png">
@@ -24,7 +24,7 @@
   <div class="intro">
     <div><p class="kicker">Listening study &nbsp; / &nbsp; 01</p>
     <h1>Inside the <em>sound</em></h1></div>
-    <p>Play a chord or a single note. Listen for the attack of the hammer, the shimmer of the strings and the slower swell of the board. This study isolates the parts of the mechanical simulation that drives the diagrams. The main piano uses Lune Physical for its sound.</p>
+    <p>On the main piano, <a href="#lune-physical">Lune Physical</a> calculates every note and reflection in real time without audio samples. Here, Full piano combines five parts of a separate mechanical model. The study’s Concert hall adds a measured room response.</p>
   </div>
   <div class="console">
     <div class="panel">
@@ -67,45 +67,57 @@
   </div>
   <div id="explain" role="status"></div>
   <p id="guide" class="fine"></p>
-  <p class="fine">To hear the full piano in a score, open <a href="./?piece=bells&amp;t=26&amp;view=score">the high passage in <em>Vesper Bells</em></a> or <a href="./?piece=debussy&amp;t=108">the rising arpeggios in <em>Clair de lune</em></a> and press Play.</p>
-  <p class="fine">Try A♭3 or A♭4 repeats with Sustain off, then on. The last key releases after one second. The sustain pedal stays at the selected depth for 2.5 seconds. Try G3 with Half selected and listen for the quieter sound that lingers after the dampers catch the strings. Each preview plays at a comfortable level. The dB reading gives the original level relative to the full piano. Before fitting and Dry piano both bypass the room. Concert hall adds reflections to the same calibrated piano.</p>
+  <p class="fine">To hear Lune Physical, open <a href="./?piece=bells&amp;t=26&amp;view=score">the high passage in <em>Vesper Bells</em></a> or <a href="./?piece=debussy&amp;t=108">the rising arpeggios in <em>Clair de lune</em></a> and press Play.</p>
+  <p class="fine">Try <a href="?example=ab3&amp;voice=fit&amp;pedal=off">A♭3 repeats</a> with Sustain off, then on. The last key rises after one second. With sustain on, the pedal lifts at 2.5 seconds. Listen to Open strings on its own, then switch back to Full piano. Each preview adjusts the volume for listening. The dB reading gives the original level relative to Full piano.</p>
+  <p class="fine">Before fitting and Dry piano both bypass the room. Choose Concert hall to hear the same fitted strike with reflections measured at the Detmold Konzerthaus.</p>
 </section>
 <section id="motion" class="essay">
   <div><p class="kicker">Mechanics &nbsp; / &nbsp; 02</p><h2>From fingertip<br> to <em>air</em></h2></div>
   <article>
+    <h3 id="lune-physical">The piano you play</h3>
+    <p>Play a low G on the <a href="./">main piano</a> and hold the key. Listen as the bright edge of the strike fades and a slower pulse emerges. Lune Physical calculates hundreds of vibrations, called modes, for each strike. Each has its own pitch, strength and decay. Two modes close in pitch swell and fade against each other. That slow pulse is called beating.</p>
+    <p>The modes describe the combined sound of the strings, bridge and soundboard. Hammer speed determines which modes ring and how strongly. The bridge also passes energy to strings you haven’t struck. Hold the sustain pedal, release the key, then lift the pedal. The dampers quiet the strings while the hall keeps ringing.</p>
+    <p>Lune Physical calculates the travel time of early reflections and the gradual decay of the room. In Sound, choose Dry piano to hear the instrument alone. Scoring hall and Recital stage bring you closer by mixing in less of the same simulated room.</p>
     <h3>Touch and force</h3>
+    <p>The mechanical model you can listen to above also drives the action and soundboard displays on the main piano. It follows the same notes and pedals as Lune Physical. You can hear the mechanism there by raising Action noise.</p>
     <p>In the piano’s Action view, try C4 with Force selected and a 60 ms rise. Start at 0.50 N, then try 0.55 N and 0.60 N. The mechanism can stall, the hammer can escape and fall short, or the hammer can reach the strings. The distinction comes from the simulated motion.</p>
     <p>The key lifts the wippen. A small lever called the jack pushes the hammer shank, then slips out from under it. The hammer flies the final 1.27 mm under its own momentum. Its compressed felt pushes each wire until the wire and hammer separate. The Impact graph shows that brief exchange at 48,000 observations per second. Use its menu to compare the force on each wire, the motion of the wooden shank and the energy in the hammer, strings and felt.</p>
-    <p>The engine works backward from each onset and touch. When notes sound together, a softer finger often moves first. The listening study brings seven notes of Clair de lune together to compare their attacks. In the performance the same chord unfolds over 169 milliseconds.</p>
-    <p>Try the same note at three strengths. The timing diagram follows your touch. For a strong stroke, the calibrated piano gradually limits how hard the hammer drives the wires. It restores the extra loudness in the sound radiated by the instrument. The speed and force readings here describe that gentler contact. The separate Impact experiment uses the full requested speed.</p>
+    <p>For a score, Open Grand works backward from each onset and touch to decide when the key starts to move. When notes sound together, a softer finger often moves first. The listening study brings seven notes of Clair de lune together to compare their attacks. In the performance the same chord unfolds over 169 milliseconds.</p>
+    <p>Try the same note at three strengths. The timing diagram follows your touch. For a strong stroke, the fitted mechanical model gradually limits how hard the hammer drives the wires. It restores the extra loudness in the sound radiated by the instrument. The speed and force readings here describe that gentler contact. The separate Impact experiment uses the full requested speed.</p>
     <h3>Strings, brass and spruce</h3>
     <p>Felt grows stiffer as it compresses. In the treble, a short relaxation time lets the felt respond differently as it springs back. Three bending modes and one twisting mode let each shank flex during contact.</p>
     <p>When the key stays down, a leather catch called the backcheck stops the returning hammer. The rebound speed sets the timing and strength of that small impulse. Choose a high C, then listen to Action on its own to hear the wooden sound beneath the ringing wire.</p>
-    <p>Try the <a href="./?piece=bells&amp;t=40&amp;room=dry&amp;action=0">upper register without action noise</a>. At zero, the mechanism falls silent and the initial pressure pulse at the treble bridge softens. The speaking wire still has a clear attack. On <a href="?example=ab3&amp;voice=fit&amp;pedal=off">fast repeats</a>, the hammer meets the wires where they are moving. The model gently reduces the highest overtones when a previous strike is still ringing.</p>
-    <p>The model has 243 speaking strings across 88 keys. A wire vibrates both up and down and from side to side. Its stiffness pulls the upper partials slightly sharp. The wires struck by one hammer share a calculated load at the bridge. Small differences in tuning and the slower decay of the sideways motion change the color of a note as it fades.</p>
+    <p>In the study’s <a href="?example=ab3&amp;voice=fit&amp;pedal=off">fast repeats</a>, the hammer can meet wires that are still moving. In Lune Physical, repeating a note starts a new strike and damps the previous one.</p>
+    <p>The mechanical model has 243 speaking strings across 88 keys. A wire vibrates both up and down and from side to side. Its stiffness pulls the upper partials slightly sharp. The wires struck by one hammer share a calculated load at the bridge. Small differences in tuning and the slower decay of the sideways motion change the color of a note as it fades.</p>
     <p>Listen to a <a href="?example=71&amp;voice=fit&amp;pedal=off">high B</a> in headphones. The three strings send slightly different waves towards the two microphones. As the first rush of sound dies away, the balance between the fundamental and the higher tones keeps changing. Recent hammer strokes also influence how the next note opens up in a crescendo.</p>
     <p>On the lowest 20 keys, the copper winding stops a little short of each end. The vibrating wire has three sections. Its mass and stiffness change at each join. Try <a href="?example=30&amp;voice=fit&amp;show=spectrum">low F♯</a> and listen as the higher overtones of its two strings drift in and out of phase. Tuning those overtones too far apart makes the bass sound wiry.</p>
-    <p>A numerical model of the tapered spruce board, its 17 ribs and two bridges predicts how the board bends. The model calculates 1,024 vibration patterns. During playback it follows the first 176 individually and combines the other 848 into 80 resonators for the initial sound. These resonators contribute to the sound but have no individual displacement maps.</p>
+    <p>A numerical model of the tapered spruce board, its 17 ribs and two bridges predicts how the board bends. The model calculates 1,024 vibration patterns. The listening study follows the first 176 individually and combines the other 848 into 80 resonators for the initial sound. These resonators contribute to the sound but have no individual displacement maps.</p>
     <p>Turn on <a href="./?vibrations=1">Live soundboard</a> and play a chord. At each point the map adds the signed motion of all 176 bending modes, so they can reinforce or cancel one another. Color follows the root mean square of this displacement over 24 milliseconds. A common scale adapts to the passage. Slow replay reveals the direction of motion in a captured slice. In the separate Soundboard tab you can isolate any of the first 40 patterns. Follow notes picks one of those patterns by energy.</p>
-    <p>The short lengths outside the speaking wire also ring. Their endpoints come from the 3D model. Lifting the dampers lets the other open strings respond. In Concert hall, the player sends both sides of the piano through four measured paths from the Detmold Konzerthaus. The direct strike arrives first. The reflections reach each ear at different times. Lower the Reflections slider to move closer to the instrument.</p>
-    <p>In the separate Scoring hall, four regions of the instrument send sound to a pair of virtual microphones by way of the floor, walls, canopy and galleries. The hexagonal floor plan draws on AIR Studios’ Lyndhurst Hall. The dimensions above the floor and the reflection strengths are estimates.</p>
+    <p>The short lengths of wire beyond the bridge and pressure bar also ring. Listen to Duplex on a high A, then try Open strings with Sustain set to Full to hear the other strings respond.</p>
+    <p>In this study’s Concert hall, four measured paths carry sound from the two sides of the piano to the two ears. The direct strike arrives first. The reflections reach each ear at different times.</p>
     <h3>Follow the right pedal</h3>
     <p>Open the <a href="./?camera=exploded">exploded view</a> and choose <em>Trace sustain</em>. Move the slider a little. The brass rod rises, a lever pivots below the keyboard and a short wooden rod, the pitman, pushes through the keybed. The tray must first take up a small gap. Keep going and all 71 damper heads rise together. The top 17 notes have no dampers.</p>
     <p>In <a href="./?camera=backaction">Damper levers</a>, play a single note near middle C. The back of the key lifts just one lever. Its slender wire carries the head up through a cloth guide. The <a href="./?camera=regulation">full action</a> shows why the hammers stand in four sections. The bass strings cross above the others.</p>
     <p>When the felt lands, it quiets the string. The resting strings also draw energy out of the vibrating soundboard through the bridges. Try a short <a href="?example=major&amp;voice=fit&amp;pedal=off">C major chord</a> on the dry piano, then in the concert hall. Listen for the room after the dampers return.</p>
     <h3>Where the predictions end</h3>
     <p>The geometry combines published string scales with estimates. Timing draws on recordings of a grand piano action. The force experiment uses regulation targets and load-cell measurements from another grand. Its return motion is prescribed. The estimated force thresholds, soundboard modes and radiated sound still need measurements on the same physical piano.</p>
-    <p>Impact shows an isolated strike from rest. During music, the solver can strike wires that are already moving. Below about 1,952 Hz, an unstruck string with a raised damper can take energy from the board and give it back. The struck strings use an equivalent load at the bridge. The short string sections and higher sympathetic resonances receive energy in one direction. The concert setting uses an edited stereo impulse response. The scoring hall and stage use calculated reflections and a diffuse tail.</p>
+    <p>Impact shows an isolated strike from rest. In the mechanical study, an unstruck string with a raised damper can take energy from the board and give it back below about 1,952 Hz. The struck strings use an equivalent load at the bridge. Short string sections and higher sympathetic resonances receive energy in one direction.</p>
   </article>
 </section>
 <section id="measure" class="essay">
-  <div><p class="kicker">Calibration &nbsp; / &nbsp; 03</p><h2>A second<br> <em>instrument</em></h2></div>
+  <div><p class="kicker">Calibration &nbsp; / &nbsp; 03</p><h2>What we<br> <em>measured</em></h2></div>
   <article>
-    <p>At Princeton’s Taplin Auditorium, Matt Wang played a concert grand for <a href="https://bitklavier.com/the-bitklavier-grand/">The bitKlavier Grand</a>. Andrés Villalta recorded the piano and Dan Trueman produced the collection. Measurements of these recordings guide this model’s tuning, felt stiffness, radiation, level and decay. The material is available under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
-    <p>The comparison spans 30 pitches and 16 strengths at each pitch. The first fit used microphones near the lid and in the audience. The latest pass follows the sound at the rim and on the harp, with the simulated room switched off. These close microphones still pick up some room sound. Two strength layers at every pitch were kept out of the numerical fit.</p>
+    <h3>Lune Physical</h3>
+    <p>Our reference for the main piano was the desktop version of Lune II Live, which played edited recordings from The bitKlavier Grand. From its output we estimated how each vibration starts, rings and fades. Lune Physical stores those parameters and calculates the sound as you play.</p>
+    <p>We turned off the room effects in both players and compared all 88 keys at five strike velocities. The <a href="https://github.com/o-zhu/open_grand/blob/main/docs/lune/Lune-Physical-fit.png" target="_blank" rel="noopener">one-page figure</a> shows the difference in level during the attack, while the key is held and after pedal lift. For the highest 17 keys, which have no dampers, the release panel shows natural decay.</p>
+    <p>A wider test covered 8,216 combinations of key, strike velocity and pedal timing. We measured how far the level fell in three intervals after each lift, relative to the preceding 80 milliseconds. The largest difference between players across those 24,648 measurements was 0.116 dB. Matching levels alone cannot tell us whether two pianos sound identical.</p>
+    <p class="fine"><a href="https://github.com/o-zhu/open_grand/tree/main/docs/lune" target="_blank" rel="noopener">Measurements and test conditions</a> &nbsp; · &nbsp; <a href="https://github.com/o-zhu/open_grand/blob/main/docs/engines.md" target="_blank" rel="noopener">How Lune Physical works</a></p>
+    <h3>The mechanical study</h3>
+    <p>At Princeton’s Taplin Auditorium, Matt Wang played a concert grand for <a href="https://bitklavier.com/the-bitklavier-grand/">The bitKlavier Grand</a>. Andrés Villalta recorded the piano and Dan Trueman produced the collection. For the listening study, we used these recordings directly to fit the mechanical model’s tuning, felt stiffness, radiation, level and decay. The material is available under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+    <p>This comparison spans 30 pitches and 16 strengths at each pitch. The first fit used microphones near the lid and in the audience. The latest pass follows the sound at the rim and on the harp, with the simulated room switched off. These close microphones still pick up some room sound. Two strength layers at every pitch were kept out of the numerical fit.</p>
     <p>For chords, the model strikes several keys together. Its frequency balance was adjusted against 1,508 combinations built from individual recorded notes. The intervals, triads, sevenths and wider voicings cover four touch levels. These targets approximate the sound of a chord. They cannot capture the way the strings of a real piano interact during a performance.</p>
     <p>A further 1,275 combinations test softer chords, stronger chords and a melody above a soft accompaniment. The <a href="https://tuomaseerola.github.io/DCD/">Durham Chord Dataset</a> offers a separate comparison with 4,755 chords from a sampled piano at one playing strength.</p>
-    <p class="fine">The table measures the mechanical study against close microphones. For the playing instrument, see the <a href="https://github.com/o-zhu/open_grand/blob/main/docs/lune/Lune-Physical-fit.png" target="_blank" rel="noopener">Lune Physical fit across all 88 keys</a>.</p>
+    <p class="fine">The table compares the mechanical study with the recorded piano. Choose a microphone and a group of strikes to see how the fit changed.</p>
     <div class="results">
       <div class="resulttop"><h3>Median error</h3><select id="subset" aria-label="Comparison group">
         <option value="combined">60 reserved notes</option><option value="soft">30 softer strikes</option><option value="strong">30 stronger strikes</option><option value="train">420 fitting notes</option><option value="all">All 480 notes</option>
@@ -117,7 +129,7 @@
     </div>
     <p id="resultText"></p>
     <p>These checks are exploratory. Listening and design decisions drew on examples across the collection, including reserved notes. The errors describe differences from the microphones. They cannot establish that a listener would mistake this simulation for the recorded piano.</p>
-    <p><a href="calibration.json">Download the full error table</a> <span class="muted">· JSON</span></p>
+    <p><a href="calibration.json">Download the mechanical study’s error table</a> <span class="muted">· JSON</span></p>
   </article>
 </section>
 <section class="essay citations" id="reading">
@@ -138,8 +150,8 @@
       <li><a href="https://pubmed.ncbi.nlm.nih.gov/22280708/">Öberg &amp; Askenfelt · Duplex stringing</a><span>Measured deviations from the nominal proportions</span></li>
       <li><a href="https://pubmed.ncbi.nlm.nih.gov/17927438/">Lehtonen and colleagues · The sustain pedal</a><span>Sympathetic vibration and string decay</span></li>
       <li><a href="https://research.spa.aalto.fi/publications/papers/jasael-part-pedaling/">Lehtonen, Askenfelt &amp; Välimäki · Part-pedaling</a><span>How dampers catch and release vibrating strings</span></li>
-      <li><a href="https://doi.org/10.5281/zenodo.4116247">Amengual Gari, Sahin, Eddy &amp; Kob · Detmold University of Music</a><span>Open Database of Spatial Room Impulse Responses, v0.2, Set C, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Aligned, decoded to stereo, windowed, equalized, time-scaled, combined and resampled for the concert hall.</span></li>
-      <li><a href="https://www.airstudios.com/lyndhurst-hall/">AIR Studios · Lyndhurst Hall</a><span>Inspiration for the scoring hall</span></li>
+      <li><a href="https://doi.org/10.5281/zenodo.4116247">Amengual Gari, Sahin, Eddy &amp; Kob · Detmold University of Music</a><span>Open Database of Spatial Room Impulse Responses, v0.2, Set C, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Aligned, decoded to stereo, windowed, equalized, time-scaled, combined and resampled for the listening study’s Concert hall. This room also served as the reference for Lune Physical’s simulated hall.</span></li>
+      <li><a href="https://www.airstudios.com/lyndhurst-hall/">AIR Studios · Lyndhurst Hall</a><span>Inspiration for the earlier mechanical model’s scoring hall</span></li>
       <li><a href="https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/r75s-9j74/36/bitKlavierGrand_PianoBar_96k24b/The%20bitKlavier%20Grand.pdf">The bitKlavier Grand · Recording notes</a><span>Microphones, performance and source material</span></li>
     </ol>
     <p><a href="./score/NOTICE.txt">Score editions</a> &nbsp; · &nbsp; <a href="licenses.txt">Software and font licenses</a></p>

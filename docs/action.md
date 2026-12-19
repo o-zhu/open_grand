@@ -67,8 +67,10 @@ has already raised the damper, leaving less work for the key.
 
 The [Impact inspector](../src/impact.mjs) uses an [isolated 48 kHz solve](../src/audio/analysis.mjs)
 with the strings initially at rest. Contact duration and rebound speed
-feed back into the animation. During [physical playback](engines.md)
-a hammer can meet strings already in motion.
+feed back into the animation. In the [mechanical study](acoustics.md),
+the hammer can strike wires already in motion. In the main piano,
+[Lune Physical](engines.md) starts a new strike and damps the previous
+one on that key.
 
 At 5 N on C4, engage **Soft** and inspect **Wire 1 force**. The
 [Traditional stop](../src/action/shift.mjs) shifts the action 2.55 mm

@@ -46,7 +46,8 @@ ring longer with the dampers lifted. The coupling is deliberately weak.
 The archived reference includes body resonance in each strike and cannot
 determine this coupling independently. The [concert space](../src/audio/lune/room/room.h)
 uses path delays, damped modes and a scattering network. Its delay lines
-start empty. Dry piano bypasses the room.
+start empty. **Concert hall**, **Scoring hall** and **Recital stage** mix
+in progressively less of this same room. **Dry piano** bypasses it.
 
 The [fit report](lune/) covers all 88 keys at the five calibrated velocities.
 It includes the data, reproduction commands and separate statistics for
@@ -97,12 +98,16 @@ During normal listening the second audio-rate solve sleeps until a board
 display or action noise needs it. Opening the display mid-phrase starts it
 from the ringing keys. It does not feed back into the fitted piano tone.
 
-**Inside the sound** is a separate laboratory. Its isolated string,
-soundboard, action, sympathetic and duplex examples use the original
-`physical.wasm` study with 26% action noise. The warm study includes its
-historical measured room response. Its calibration table and component
-solos describe the laboratory model. They should be read separately from
-the [Lune Physical measurements](lune/).
+[Inside the sound](https://open-grand.zhuou557737.chatgpt.site/methods.html)
+lets you hear the mechanical model on its own. **Full piano** combines
+the five parts of one simulated strike in `physical.wasm`, with action
+noise set to 26%. In this study, **Concert hall** adds a measured room
+response from Detmold. **Dry piano** and **Before fitting** bypass it.
+
+The [study’s calibration table](acoustics.md#interpreting-the-listening-study)
+compares the mechanical model with microphone recordings. The
+[Lune Physical report](lune/) compares the main piano with the archived
+Lune II Live player, with room effects off in both.
 
 ## Timing, seeking and export
 

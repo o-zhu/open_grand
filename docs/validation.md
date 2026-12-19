@@ -1,4 +1,4 @@
-# Checking the physical model
+# Checking the mechanical study
 
 This page covers the mechanical study in **Inside the sound**.
 See [Lune Physical](engines.md) for the playable instrument and
@@ -8,7 +8,7 @@ Run `npm run test:physics` for the numerical suite. Two tests separate
 motion inside the solver from the pressure heard at the virtual microphone
 pair. Both repeat the same checks at 44.1, 48 and 96 kHz.
 
-The values below come from the shipped model at 48 kHz. The stereo
+The values below come from the mechanical model at 48 kHz. The stereo
 regression checks use a 0.1 dB tolerance around those numerical reference
 values. That tolerance checks reproducibility across sample rates.
 An acoustic accuracy claim would require independent measurements.
