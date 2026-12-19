@@ -878,7 +878,7 @@ for(const id of ['save','flac'])$(id).onclick=async()=>{
   }catch(e){if(e.name!=='AbortError')fail(e)}
   finally{
     bouncing=null;other.disabled=false
-    update('Export '+format);button.title=hint
+    update(flac?'Export Audio':'Export '+format);button.title=hint
     button.classList.remove('busy')
     if(flac)icon(button.firstElementChild,'export')
   }
