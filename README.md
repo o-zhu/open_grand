@@ -37,7 +37,7 @@ as the score. This setting affects only notes played on that controller.
 
 Every score, live key and export uses **Lune Physical**. Each hammer strike excites a set of damped vibrations. The strings exchange energy through a shared bridge, the dampers change the decay, and a simulated hall carries the sound to the listener. This runs in real time in the browser without piano samples, a recorded room response or streamed performances. Choose **Dry piano** in Sound to hear the instrument alone.
 
-We fitted the model to the previous desktop Lune II Live sound. Across all 88 keys at five calibration velocities, median absolute level error was **0.007 dB at attack** and **0.013 dB with the key held**. Median error in the level change after pedal lift was **0.056 dB** on the 71 keys with dampers. The highest 17 keys are natural-decay controls. These measurements describe the dry fit at the calibration points. They do not establish perceptual equivalence.
+We fitted the model to the previous desktop Lune II Live sound. At the 440 calibration points, the largest absolute level errors were **0.000030 dB at attack**, **0.000075 dB with the key held** and **0.000156 dB after pedal lift** on the 71 damped keys. The highest 17 keys ring freely. Across a wider test of 8,216 gestures, all 24,648 release measurements were below 0.25 dB. **The largest was 0.116 dB.** These figures compare dry RMS levels over defined time windows. They do not establish perceptual equivalence.
 
 [![Attack, held key and pedal release errors across the keyboard](docs/lune/Lune-Physical-fit.png)](docs/lune/Lune-Physical-fit.pdf)
 
@@ -62,7 +62,7 @@ Open [127.0.0.1:4859](http://127.0.0.1:4859/). Use a recent desktop browser with
 | --- | --- |
 | `npm run build` | Static site in `dist/`, ready to host over HTTPS |
 | `npm start` | Serve an existing build on loopback |
-| `npm run portable` | One self-contained `outputs/Open Grand.html`, about 20 MiB |
+| `npm run portable` | One self-contained `outputs/Open Grand.html`, about 22 MiB |
 | `npm run midi` | Five reconstructed MIDI files, notices and checksums in `outputs/MIDI/` |
 | `npm test` | Core mechanics, geometry, playback and solver checks |
 

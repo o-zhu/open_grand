@@ -7,17 +7,20 @@ extern double cos(double),sin(double),exp(double),pow(double,double),sqrt(double
 #define API __attribute__((visibility("default")))
 #define PI 3.141592653589793
 #define VOICES 112
-#define MAXMODES 192
+#define MAXMODES 512
+#define BANK_MODES 125664
 #define BLOCK 128
 typedef float Vec __attribute__((vector_size(16)));
 typedef struct {float f,q,lx,ly,rx,ry;} Mode;
-typedef struct {int n;float contact,flight,life;Mode m[MAXMODES];} Strike;
+// Strikes share one table of modes. Each range starts on a group
+// of four, with silent lanes only at the end of the final group.
+typedef struct {int first,n;float contact,flight,life;} Strike;
 typedef struct {float freq,gain[127];} Course;
-static struct { Course curve[88];Strike branch[5][88]; } model;
+static struct { Course curve[88];Strike branch[5][88];Mode modes[BANK_MODES]; } model;
 typedef struct {Vec x,y,r,s,c,d;int expire;} Group;
 typedef struct {
  int key,age,end,groups,release,touch;
- float level,contact,transfer,loss;
+ float level,contact,transfer,loss,peak,rest;
  Group g[MAXMODES/4];
 } Voice;
 static Voice voices[VOICES];
@@ -51,6 +54,13 @@ static void damp(Voice* v,float tau){
  if(v->release)return;
  v->release=1;
  v->loss=exp(-1./(rate*tau));
+ // Resolve a soft damper contact to rest when the remaining motion is
+ // small relative to the calibrated strike scale. Bound the estimate for
+ // a key released before its hammer has transferred the impulse.
+ float peak=v->peak<.001f?.001f:v->peak;
+ float fraction=.0000210f/peak;
+ if(fraction<.00033f)fraction=.00033f;
+ v->rest=v->level*fraction;
 }
 static void dampers(void){
  bed_dampers();
@@ -88,15 +98,16 @@ static void strike(int m,int velocity,int controller){
  }
  int j=layer(velocity+colour),normal=layer(velocity);
  Strike* p=&model.branch[j][m-21];
+ if(p->n<1||p->n>MAXMODES||p->first<0||p->first>BANK_MODES-((p->n+3)&~3))return;
  Voice *v=&voices[slot];
  v->key=m;v->touch=velocity;v->level=model.curve[m-21].gain[velocity-1];
  if(controller)v->level=.70f*pressure(m-21,velocity,j);
  else if(j!=normal)v->level*=compensation[m-21][j]/compensation[m-21][normal];
  v->age=-(int)(p->flight*rate+.5);v->end=(int)((p->life-p->flight)*rate);
- v->release=0;v->loss=1;v->contact=1;v->transfer=exp(-p->contact/rate);
+ v->release=0;v->loss=1;v->peak=v->rest=0;v->contact=1;v->transfer=exp(-p->contact/rate);
  v->groups=(p->n+3)/4;
  for(int i=0;i<4*v->groups;i++){
-  Mode a=p->m[i];Group *g=&v->g[i/4];int b=i%4;
+  Mode a=model.modes[p->first+i];Group *g=&v->g[i/4];int b=i%4;
   if(!b)g->expire=(int)(10.f*rate/a.q);
   double omega=2*PI*a.f/rate,d=exp(-a.q/rate);
   g->c[b]=cos(omega)*d;g->d[b]=sin(omega)*d;
@@ -153,9 +164,22 @@ static void evolve(Voice* v,int n){
   if(left<rate*.35f){
    float u=sin(PI*.5*left/(rate*.35));a*=u*u;
   }
-  output[2*i]+=a*sum(L[i]);output[2*i+1]+=a*sum(R[i]);
+  // Smooth the last fraction of the decay. The string bed and hall
+  // retain their own state. Unreleased notes never enter this branch.
+  if(v->level<1.1f*v->rest){
+   float t=5.f*(v->level/v->rest-.9f);
+   if(t<=0){v->key=-1;return;}
+   a*=t*t*(3-2*t);
+  }
+  float l=a*sum(L[i]),r=a*sum(R[i]);
+  if(!v->release){
+   float p=__builtin_fabsf(l),b=__builtin_fabsf(r);
+   if(p>v->peak)v->peak=p;
+   if(b>v->peak)v->peak=b;
+  }
+  output[2*i]+=l;output[2*i+1]+=r;
   v->contact*=v->transfer;v->level*=v->loss;
-  if(++v->age>=v->end||v->level<.00008f){v->key=-1;return;}
+  if(++v->age>=v->end){v->key=-1;return;}
  }
 }
 // A display enabled mid-phrase can pick up the already ringing keys.

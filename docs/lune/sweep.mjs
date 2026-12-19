@@ -3,12 +3,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
+import {gestures} from './gestures.mjs'
 
-const [ref,cache]=process.argv.slice(2)
+const [ref,cache,mode]=process.argv.slice(2)
 assert.ok(ref&&cache,'Run verify.py to supply the Live archive and temporary audio folder')
 const physical=path.resolve(import.meta.dirname,'../../src/audio')
 const browser=await chromium.launch({channel:'chrome',headless:true})
-const rate=48000, length=rate*0.95
+const rate=48000,extended=mode==='--extended'
+const trials=extended?gestures():null
 console.log('Chrome',browser.version())
 try{
  const page=await browser.newPage({viewport:{width:1440,height:900}})
@@ -27,7 +29,7 @@ try{
  })
  page.on('console',m=>console.log(m.text()))
  await page.goto('http://localhost/')
- const rows=await page.evaluate(async ({rate,length})=>{
+ const rows=await page.evaluate(async ({rate,trials})=>{
   const {loadBank}=await import('/src/audio/lune-assets.mjs')
   const {LuneSampler,scoreNotes}=await import('/src/audio/lune-sampler.mjs')
   const {lastDamped,strike}=await import('/src/action/action.mjs')
@@ -47,47 +49,50 @@ try{
     if(!res.ok)throw Error('Could not save decoded layer')
    }
   }
-  const jobs=bank.layers.flatMap(({keys})=>keys.map(({velocity:v},i)=>({key:i+21,v})))
+  const jobs=trials??bank.layers.flatMap(({keys})=>keys.map(({velocity:v},i)=>({key:i+21,v,lift:650})))
   const results=[]
-  async function measure({key,v}){
-   const song={events:[[0,3,64,1],[0,1,key,strike(key,v).speed],[.3,2,key,0],[.65,3,64,0]]}
+  async function measure({key,v,lift,set}){
+   const when=lift/1000
+   const song={events:[[0,3,64,1],[0,1,key,strike(key,v).speed],[.3,2,key,0],[when,3,64,0]]}
    const held={64:.1}
    const notes=scoreNotes(song,held),note=notes[0],damped=+(key<=lastDamped)
-   if(notes.length!==1||note.v!==v||note.end!==(damped?.65:undefined))throw Error('Unexpected pedal state')
-   const ctx=new OfflineAudioContext(2,length,rate)
+   if(notes.length!==1||note.v!==v||note.end!==(damped?when:undefined))throw Error('Unexpected pedal state')
+   const ctx=new OfflineAudioContext(2,(lift+300)*48,rate)
    const p=new LuneSampler(ctx,ctx.destination,bank)
    p.adjust({mix:0});p.go(song,0,0,held,notes)
    const buffer=await ctx.startRendering()
    const a=buffer.getChannelData(0),b=buffer.getChannelData(1)
    const levels=[]
-   let start=570*48
-   for(const stop of [650*48,690*48,770*48,950*48]){
+   let start=(lift-80)*48
+   for(const ms of [0,40,120,300]){
+    const stop=(lift+ms)*48
     let e=0
     for(let i=start;i<stop;i++)e+=a[i]**2+b[i]**2
     levels.push(10*Math.log10(e/(2*(stop-start))))
     start=stop
    }
-   return {key,v,damped,levels}
+   return {key,v,damped,levels,lift,set}
   }
   for(let i=0;i<jobs.length;i+=4){
    results.push(...await Promise.all(jobs.slice(i,i+4).map(measure)))
-   if(results.length%44===0)console.log('Measured',results.length)
+   if(results.length%440===0)console.log('Measured',results.length)
   }
   return results
- },{rate,length})
- assert.equal(rows.length,440)
+ },{rate,trials})
+ assert.equal(rows.length,extended?8216:440)
  const {instance:{exports:w}}=await WebAssembly.instantiate(fs.readFileSync(path.join(physical,'lune.wasm')),{env:Math})
  const params=fs.readFileSync(path.join(physical,'lune.bin'))
  assert.equal(params.length,w.parameterBytes())
  new Uint8Array(w.memory.buffer,w.params(),params.length).set(params)
  const mem=new Float32Array(w.memory.buffer)
  w.init(rate);w.space(0)
- const csv=['key,v,damped,pre_live_dbfs,pre_model_dbfs,live0,live1,live2,model0,model1,model2,delta0,delta1,delta2']
- for(const {key,v,damped,levels:x} of rows){
+ const header='key,v,damped,pre_live_dbfs,pre_model_dbfs,live0,live1,live2,model0,model1,model2,delta0,delta1,delta2'
+ const csv=[header],all=['set,lift,'+header]
+ for(const {key,v,damped,levels:x,lift,set} of rows){
   w.reset();w.event(3,64,1);w.event(1,key,v)
   const y=[]
   let t=0
-  for(const stop of [300,570,650,690,770,950]){
+  for(const stop of [300,lift-80,lift,lift+40,lift+120,lift+300]){
    const start=t
    let e=0
    while(t<stop*48){
@@ -96,13 +101,19 @@ try{
     t+=n
    }
    if(stop===300)w.event(2,key,0)
-   if(stop===650)w.event(3,64,.1) // Match Live’s held sustain depth.
-   if(stop>570)y.push(10*Math.log10(e/(2*(t-start))))
+   if(stop===lift)w.event(3,64,.1) // Match Live’s held sustain depth.
+   if(stop>lift-80)y.push(10*Math.log10(e/(2*(t-start))))
   }
   assert.ok(x.concat(y).every(Number.isFinite))
-  const rel=d=>d.slice(1).map(z=>Math.max(-70,z-d[0]))
+  const rel=d=>d.slice(1).map(z=>z-d[0])
   const a=rel(x),b=rel(y)
-  csv.push([key,v,damped,...[x[0],y[0],...a,...b,...a.map((z,i)=>b[i]-z)].map(x=>x.toFixed(7))].join(','))
+  const line=[key,v,damped,...[x[0],y[0],...a,...b,...a.map((z,i)=>b[i]-z)].map(x=>x.toFixed(7))].join(',')
+  if(lift===650&&[18,44,68,91,115].includes(v))csv.push(line)
+  if(extended)all.push([set,lift,line].join(','))
+ }
+ assert.equal(csv.length,441)
+ if(extended){
+  fs.writeFileSync(path.join(cache,'gestures.csv'),all.join('\n')+'\n')
  }
  fs.writeFileSync(path.join(cache,'pedals.csv'),csv.join('\n')+'\n')
  // Fresh strikes with the key held through the end of its reference layer.

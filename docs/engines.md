@@ -32,10 +32,13 @@ The [parameters](../src/audio/lune.bin) identify the combined response
 of strings, bridge and soundboard from the earlier desktop Lune II Live
 instrument. They are a reduced physical description. The same sound can
 admit more than one set of mechanical parameters. The file contains
-88 tuning and gain tables followed by 5 × 88 strike descriptions.
-Each describes contact rate, flight, lifetime and up to 192 modes with
-frequency, loss and four stereo projection coefficients. The layout is
-the little-endian `Course` and `Strike` structures at the top of the C file.
+88 tuning and gain tables, 5 × 88 strike descriptions and a packed table
+of 125,119 modes. One strike excites 195–512 modes. Each little-endian
+`Strike` header contains a starting index, mode count, contact rate,
+flight and lifetime. Each `Mode` has a frequency, positive loss and four
+stereo projection coefficients. Within a strike, modes are ordered by
+loss. The final group of four may include silent padding. The solver
+retires groups as their motion dies away.
 
 The [bridge](../src/audio/lune/bridge.h) exchanges energy with 88 additional
 string coordinates through a passive scattering junction. Unstruck strings
@@ -71,8 +74,11 @@ A stereo peak guard acts above 0.90 during playback.
 - **Sustain, CC64.** A released string stays free at half depth or above.
   Below half depth the added decay time constant for MIDI key *m* is
   `(0.022 + 0.062 × ((92 − m) / 71)²) × (1 + 5 × depth)` seconds.
-  Keys 92–108 have no dampers. Turn on **Continuous MIDI pedal** to
-  retain intermediate sustain values in scores.
+  As motion approaches rest, a short smooth taper ends the strike.
+  Its threshold depends on the strike’s own peak motion. The coupled
+  string bed and room keep ringing independently. Keys 92–108 have no
+  dampers. Turn on **Continuous MIDI pedal** to retain intermediate
+  sustain values in scores.
 - **Sostenuto, CC66.** Press the pedal to hold keys already down.
 - **Soft, CC67.** The traditional stop reduces effective impact velocity
   by up to 17%. On three-wire notes the short concert shift keeps the
@@ -128,6 +134,7 @@ building. The last two tests below need desktop Chrome.
 
 ```sh
 node tests/physical-player.mjs
+node tests/lune-decay.mjs
 node tests/seek.mjs
 node tests/live-plate.mjs
 node tests/listening.mjs

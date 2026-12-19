@@ -12,9 +12,9 @@ here=Path(__file__).resolve().parent
 root=here/'../../node_modules/@fontsource'
 for name,face,weight in [('Regular','outfit',400),('Bold','outfit',600),('Serif','eb-garamond',400)]:
     font=Font(root/face/'files'/f'{face}-latin-{weight}-normal.woff')
-    # Preserve the original font conversion time in OpenType seconds since 1904.
+    # Use one reproducible conversion time, in OpenType seconds since 1904.
     font.recalcTimestamp=False
-    font['head'].modified=1797637970+2082844800
+    font['head'].modified=1797645900+2082844800
     font.flavor=None
     stream=io.BytesIO()
     font.save(stream)
@@ -36,12 +36,17 @@ spectral=table(keys,'spectrum')
 pedals=read('pedals.csv')
 release=table(pedals,'delta2')
 assert all(int(r['damped'])==int(m<=91) for (m,v),r in pedals.items())
+with (here/'gestures.csv').open() as f:
+    wider=list(csv.DictReader(f))
+assert len(wider)==8216
+errors=np.abs([[float(r[f'delta{i}']) for i in range(3)] for r in wider])
+assert np.isfinite(errors).all()
 W=792;H=990
 out=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else here/'../../outputs/lune'
 out.mkdir(parents=True,exist_ok=True)
 path=str(out/'Lune-Physical-fit')
 # Keep the original measurement timestamp across checkouts.
-os.environ.setdefault('SOURCE_DATE_EPOCH','1797637888')
+os.environ.setdefault('SOURCE_DATE_EPOCH','1797645900')
 c=Canvas(path+'.pdf',pagesize=(W,H),invariant=True,pageCompression=1)
 c.setTitle('Open Grand | Lune Physical fit across 88 piano keys')
 c.setAuthor('Open Grand')
@@ -57,7 +62,7 @@ def rule(x,y,x1,y1,color=line,width=.8):
     c.line(x,H-y,x1,H-y1)
 def text(x,y,s,size=14,face='Regular',color=ink,align='l',cap=None):
     w=fm.stringWidth(s,face,size)
-    if cap is not None and w>cap: print('overflow',s,w,cap)
+    if cap is not None: assert w<=cap, (s,w,cap)
     x-={'l':0,'c':w*.5,'r':w}[align]
     assert x>=0 and x+w<W and 0<y<H, (x,y,w,s)
     c.setFillColor(col(color))
@@ -74,12 +79,12 @@ text(758,41,'88 KEYS    /    5 VELOCITIES    /    440 TESTS PER PHASE',13,'Bold'
 text(32,99,'Lune Physical',56,'Serif',white)
 text(34,132,'How closely does a sample-free piano match Lune II Live?',21,'Regular',white)
 text(34,184,'Absolute level error in dB',18,'Bold')
-text(758,184,'Each column is a key. Rows show MIDI velocity.',14,'Regular',muted,'r')
+text(758,184,'The color scale magnifies small errors at the calibration points.',14,'Regular',muted,'r')
 palette=['#e1ebe7','#b1d7cd','#65b6ac','#288982','#145768','#1b3248','#d86632','#872b0c']
-edges=[.005,.01,.02,.05,.10,.25,1.0]
+edges=[.000005,.00001,.00002,.00004,.00006,.0001,.00012]
 for i,color in enumerate(palette):
     rect(34+90.5*i,197,90.5,13,color)
-for i,label in enumerate(['0','0.005','0.01','0.02','0.05','0.10','0.25','1.0']):
+for i,label in enumerate(['0','0.000005','0.00001','0.00002','0.00004','0.00006','0.0001','0.00012']):
     x=34+i*90.5
     if i:rule(x,197,x,210,paper,.7)
     rule(x,210,x,213,muted,.8)
@@ -103,7 +108,7 @@ def panel(top,title,caption,a,cut=False):
     for i,(num,label) in enumerate(zip(stats(a[:,:71] if cut else a),('MEDIAN','95TH PERCENTILE','MAXIMUM'))):
         x=552+i*103
         text(x,top+24,label,10.2,'Bold',muted,'r')
-        text(x,top+51,f'{num:.3f}',21,'Bold',accent,'r')
+        text(x,top+51,f'{num:.6f}',16,'Bold',accent,'r')
     start=top+66
     h=12.4
     for i,v in enumerate(vel):
@@ -125,18 +130,18 @@ def panel(top,title,caption,a,cut=False):
             text((a+b)/2,start+5*h+39,name,12,'Bold',muted,'c')
 panel(282,'Attack','First 35 ms after the strike',attack)
 panel(440,'Held key','300 to 1,000 ms after the strike, with the key held down',held)
-panel(598,'Pedal release','120 to 300 ms after pedal lift. Statistics cover damped keys only.',release,True)
+panel(598,'Pedal release','120–300 ms after lift. Statistics cover damped keys only.',release,True)
 rule(34,783,758,783)
-text(34,807,'Undamped controls',15,'Bold')
-text(189,807,f'85 strikes    /    Median {stats(release[:,71:])[0]:.3f} dB    /    95th percentile {stats(release[:,71:])[1]:.3f} dB    /    Max {stats(release[:,71:])[2]:.3f} dB',14,'Regular',muted)
-text(34,833,'Spectral similarity',15,'Bold')
-text(189,833,f'Median {np.median(spectral):.5f}    /    Minimum {spectral.min():.5f}    /    First 400 ms, magnitude cosine (1 = match)',14,'Regular',muted,cap=570)
-body=[
- 'Dry stereo RMS levels at 48 kHz. Columns run from bass to treble, rows from loud (115) to soft (18).',
- 'In the pedal test, the key rose at 300 ms and the pedal returned to 10% at 650 ms. Release compares the',
- 'change from the preceding 80 ms. The quietest notes were already below -85 dBFS before the pedal lifted.',
- 'These figures measure the fit to the calibration target. They cannot establish perceptual equivalence.']
-for i,s in enumerate(body):text(34,860+i*18,s,13.5,'Regular',muted,cap=724)
+text(34,804,'Undamped controls',15,'Bold')
+text(189,804,f'85 strikes    /    Median {stats(release[:,71:])[0]:.6f} dB    /    95th percentile {stats(release[:,71:])[1]:.6f} dB    /    Max {stats(release[:,71:])[2]:.6f} dB',13,'Regular',muted)
+text(34,827,'Spectral similarity',15,'Bold')
+text(189,827,f'Median {np.median(spectral):.5f}    /    Minimum {spectral.min():.5f}    /    First 400 ms, magnitude cosine (1 = match)',14,'Regular',muted,cap=570)
+rect(34,840,724,43,'#E1EBE7')
+text(44,858,'Pedal timing check',14,'Bold',accent)
+text(195,858,f'{len(wider):,} gestures × 3 windows    /    {np.sum(errors<.25):,} of {errors.size:,} below 0.25 dB    /    Max {errors.max():.3f} dB',13.7,'Bold',accent,cap=548)
+text(44,875,'Measured 0–40, 40–120 and 120–300 ms after lift. We reserved 2,640 gestures for the final check.',12.8,'Regular',muted,cap=700)
+text(34,902,'Dry stereo RMS at 48 kHz. Each column is one key. Rows show MIDI velocity from loud (115) to soft (18).',13.2,'Regular',muted,cap=724)
+text(34,919,'For the pedal panel, the key rose at 300 ms and sustain fell to 10% at 650 ms. Levels use the preceding 80 ms.',13.2,'Regular',muted,cap=724)
 rule(34,930,758,930)
 text(34,951,'Lune II Live uses edited bitKlavier Grand recordings by M. Wang, A. Villalta and D. Trueman (Princeton, CC BY 4.0).',12,'Regular',muted)
 text(34,970,'github.com/o-zhu/open_grand',12.5,'Bold',accent)

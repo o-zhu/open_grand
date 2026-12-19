@@ -12,7 +12,7 @@ const geometry=['geometry','damper','damper-row','bass-dampers','casting','ribs'
   'iron-finish','iron-joins','hitch-seat','waist --packed','fallboard --packed']
 const groups={
   geometry,
-  core:['action','physical-player','action-contact','crown',...geometry,
+  core:['action','physical-player','lune-decay','action-contact','crown',...geometry,
     'board','live-grid','live-plate','force','force-pedal','playback','listening','backcheck','seek'],
   physics:['acoustics','ledger --fem','winding.py','upper.py','polarization','exchange','half-pedal','felt-load','hall','damper4','click4','forte','hall4','concert-room','stereo'],
   browser:['score','keyboard','lune','lune --webkit','sync','sync --webkit','playlist','flac','playlist --webkit','flac --webkit','action-browser','instrument','fallboard-browser','trapwork --gpu','force-browser','chords','onsets','identity','site','methods-browser','live',
