@@ -1,3 +1,4 @@
+import {muteOutput} from './silent.mjs'
 // Record and silence both channels immediately after the bundled worklet's
 // process() call. Only the tests inject this recording tap.
 import assert from 'node:assert/strict'
@@ -50,6 +51,7 @@ let browser
 try{
   browser=await (useWebKit?webkit.launch():chromium.launch({channel:'chrome'}))
   const page=await browser.newPage({viewport:{width:1280,height:760}})
+  await muteOutput(page)
   // WebKit parses the entire embedded concert before the load event.
   if(portable&&useWebKit)page.setDefaultNavigationTimeout(120000)
   const errors=[]

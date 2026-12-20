@@ -19,6 +19,16 @@ function anchored(root,name,at) {
   return g
 }
 const view=(x,y,z,a,b,fov,aspect)=>({position:[x,y,z],target:[a,b,0],fov,aspect})
+// Elapsed time and velocity can keep changing during a held key or
+// between strokes. Only an identical rigid pose may reuse the frame.
+// A contact sample deforms individual vertices and always redraws.
+export function samePose(a,b) {
+  return a&&a.midi===b.midi&&!a.impact&&!b.impact&&
+    a.key===b.key&&a.hammer===b.hammer&&a.jackHold===b.jackHold&&
+    a.damper===b.damper&&a.pedal===b.pedal&&
+    a.soft===b.soft&&a.concert===b.concert
+}
+
 export function createAction() {
   const scene=new T.Scene()
   const m=finishes(scene), shade=shading(m)
@@ -138,7 +148,7 @@ export function createStackCompanion() {
   const parts=mechanism(root,m)
   const catcher=anchored(root,'Check wire and catcher',K)
   keyFittings(parts.key.mount,m,catcher.mount)
-  function update(midi,state) {
+  function update(midi,state,pivotsOnly=false) {
     parts.update(midi,state)
     // Seat the capstan at rest and the catcher at full dip. Both follow
     // the same rigid key around its local balance pin throughout travel.
@@ -150,7 +160,13 @@ export function createStackCompanion() {
     // The full rank compresses lateral spacing of the wippens. Cancel
     // that scale at the hammer, whose working width must stay in mm.
     parts.head.scale.z/=rankWidth
-    root.updateMatrixWorld(true)
+    // Once batched, the rank reads just these pivots, the two extensible
+    // spring segments (also direct children) and the head on the shank.
+    // All their fixed descendants already have baked local transforms.
+    if(pivotsOnly){
+      for(const pivot of root.children)pivot.updateWorldMatrix(false,false)
+      parts.head.updateWorldMatrix(false,false)
+    }else root.updateMatrixWorld(true)
   }
   update(60,stateAt(60,64,-1))
   return {root,...parts,update,dispose:()=>{parts.head.release();release(root,m)}}

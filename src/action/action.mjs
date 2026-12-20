@@ -3,11 +3,15 @@
 import {blow, check, trigger, letOff, escapeHeight, unit, smooth, mix, keyFor, drivenHeight} from './linkage.mjs'
 const g=9.80665
 const cache=new Map()
+const approaches=[]
 let contactModel=null
+let contactLimit=.005
 // Audio may supply measured durations from the same contact solve it renders.
 // Null restores register-based estimates for the isolated action study.
-export function setContactModel(fn) {
+export function setContactModel(fn,limit=Infinity) {
   contactModel=fn
+  // A supplied bound also promises a nonnegative rebound speed.
+  contactLimit=fn?limit:.005
   cache.clear()
 }
 export const lastDamped=91
@@ -27,18 +31,20 @@ export const coastDistance=coastPower*(1-trigger)*blow*.001/driveSlope
 export const escapeGap=letOff*.001
 const liftedAt=.24*returnTime
 const liftedHeight=drivenHeight(1-smooth(.24))
+const dropTime=Math.sqrt(2*(1-liftedHeight)*blow*.001/g)
 const reboundHeight=(p,fall)=>1-(p.rebound*fall+.5*g*fall*fall)*1000/blow
 
 // The pianist supplies a target velocity. Fit the duration of the powered
 // segment to Goebl et al. 2005, Fig 6. Prescribe a stroke with that terminal
 // slope, solve the linkage backwards to get the accelerating key, and let
 // the hammer coast under gravity after escapement.
-export function strike(midi,velocity,fromKey=0) {
+// Before impact the trajectory depends only on touch and starting height.
+// Share that part across pitches. Selecting a long score now needs a string
+// solve only where a preceding hammer's return can limit the next strike.
+export function approach(velocity,fromKey=0) {
   const v=127*unit(velocity/127)
-  const index=midi*128+v
   const initialKey=Math.min(resetKey,unit(fromKey))
-  if(!initialKey&&cache.has(index))return cache.get(index)
-  const pitch=unit((midi-21)/87)
+  if(!initialKey&&approaches[v])return approaches[v]
   const silent=v===0
   const x=unit((v-1)/126)
   const launch=silent?.079:.39+5.95*x**1.55
@@ -56,12 +62,24 @@ export function strike(midi,velocity,fromKey=0) {
   const exponent=launch*escapement/travel
   const pickup=initialHeight>=pickupHeight?0:silent?escapement*.5:
     escapement*((pickupHeight-initialHeight)/(escapeHeight-initialHeight))**(1/exponent)
+  const bottom=escapement+coastDistance/launch
+  const motion=Object.freeze({velocity:v,delay,speed,launch,flight,escapement,pickup,bottom,
+    silent,exponent,initialKey,initialHeight})
+  if(!initialKey&&Number.isInteger(v))approaches[v]=motion
+  return motion
+}
+
+export function strike(midi,velocity,fromKey=0) {
+  const {velocity:v,delay,speed,launch,flight,escapement,pickup,bottom,
+    silent,exponent,initialKey,initialHeight}=approach(velocity,fromKey)
+  const index=midi*128+v
+  if(!initialKey&&cache.has(index))return cache.get(index)
+  const pitch=unit((midi-21)/87),x=unit((v-1)/126)
   const acoustic=silent?null:contactModel?.(midi,v)
   const contact=silent?0:acoustic?.contact??mix(.0042,.00086,pitch)*mix(1.10,.84,x)
   const rebound=acoustic?.rebound??(.37+.11*pitch)*speed
   const apex=escapeHeight+(launch**2/(2*g))*1000/blow
   const catchTime=silent?Math.sqrt(2*(apex-dropped)*blow*.001/g):2*check*.001/(Math.sqrt(rebound**2+2*g*check*.001)+rebound)
-  const bottom=escapement+coastDistance/launch
   const caught=delay+contact+catchTime
   const plan=Object.freeze({midi,velocity:v,delay,speed,launch,flight,escapement,bottom,caught,pickup,
     silent,contact,rebound,exponent,initialKey,initialHeight,damper:midi<=lastDamped})
@@ -78,7 +96,10 @@ function atRest(midi,pedal) {
 // as staccato, still completing the impulse. Negative elapsed selects rest.
 export function stateAt(midi,velocity,elapsed,held=Infinity,pedal=false,fromKey=0) {
   if(elapsed<0)return atRest(midi,pedal)
-  const p=strike(midi,velocity,fromKey)
+  return sample(strike(midi,velocity,fromKey),elapsed,held,pedal)
+}
+function sample(p,elapsed,held,pedal) {
+  const {midi}=p
   const t=elapsed,release=Math.max(p.bottom,p.delay+p.contact,held)
   // A very soft, very short stroke may still be falling when the key
   // returns. Never teleport the hammer to its rest in that case.
@@ -135,11 +156,25 @@ export function stateAt(midi,velocity,elapsed,held=Infinity,pedal=false,fromKey=
 // will have returned at the unknown *start* of the next stroke. Later
 // starts leave more travel and thus can only move the next impact later.
 export function planRepeat(midi,velocity,time,old) {
-  const full=strike(midi,velocity)
-  const last=strike(midi,old.velocity,old.from)
+  const p=repeatApproach(midi,velocity,time,old)
+  return p&&strike(midi,velocity,p.initialKey)
+}
+export function repeatApproach(midi,velocity,time,old) {
+  const full=approach(velocity)
+  const motion=approach(old.velocity,old.from)
   const hold=old.end-old.start
-  const release=old.start+Math.max(hold,last.bottom,last.delay+last.contact)
-  const previous=t=>stateAt(midi,old.velocity,t-old.start,hold,false,old.from)
+  const lift=Math.max(hold,motion.bottom)
+  // Even with zero rebound velocity, gravity seats the hammer before
+  // the jack can reset if it has fallen for dropTime at liftedAt. Then
+  // only the returning key matters. Keep the exact contact solve for
+  // short releases and any unbounded external contact model.
+  const seated=lift-motion.delay>contactLimit+Math.max(0,dropTime-liftedAt)+1e-9
+  const last=seated?null:strike(midi,old.velocity,old.from)
+  const release=old.start+(seated?lift:Math.max(lift,last.delay+last.contact))
+  const previous=seated?t=>{
+    const age=t-old.start
+    return {key:1-smooth((age-lift)/returnTime),ready:age+1e-12>=lift+resetTime}
+  }:t=>sample(last,t-old.start,hold,false)
   if(time-full.delay>=release+returnTime&&previous(time-full.delay).ready)return full
   let lo=Math.max(time-full.delay,release+resetTime),hi=time
   if(lo>=hi)return null
@@ -160,5 +195,5 @@ export function planRepeat(midi,velocity,time,old) {
     if(arrival(mid)<time)lo=mid
     else hi=mid
   }
-  return strike(midi,velocity,previous(lo).key)
+  return approach(velocity,previous(lo).key)
 }

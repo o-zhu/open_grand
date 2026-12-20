@@ -9,17 +9,31 @@ import {sustainStroke,shiftPivot} from './piano/trap-motion.mjs';
 // Meshoptimizer emits spatially adjacent triangles together. A cheap broad
 // phase keeps pointer-down work off the full 700k-triangle stream. The key and
 // damper transforms below match the vertex shader even in the middle of a note.
-function chunks(geometry,notes) {
-  const {position,tags}=geometry.attributes,idx=geometry.index.array;
-  const boxes=[],stride=3*64;
-  const u=new T.Vector3(),v=new T.Vector3(),w=new T.Vector3(),p=new T.Vector3();
+const stride=3*64;
+export function pickBounds(geometry,notes){
+  const xyz=geometry.attributes.position.array,idx=geometry.index.array;
+  const boxes=new Float64Array(6*Math.ceil(idx.length/stride)),bounds=new T.Box3();
   for(let j=0;j<idx.length;j+=stride){
-    const bounds=new T.Box3();
+    bounds.makeEmpty();
     const end=Math.min(j+stride,idx.length);
-    for(let t=j;t<end;t++)bounds.expandByPoint(p.fromBufferAttribute(position,idx[t]));
+    // These meshes use packed Float32 xyz triples. Scan the index once
+    // without calling four vector/attribute methods for every corner.
+    const lo=bounds.min,hi=bounds.max;
+    for(let t=j;t<end;t++){
+      const i=idx[t]*3,x=xyz[i],y=xyz[i+1],z=xyz[i+2];
+      lo.x=Math.min(lo.x,x);lo.y=Math.min(lo.y,y);lo.z=Math.min(lo.z,z);
+      hi.x=Math.max(hi.x,x);hi.y=Math.max(hi.y,y);hi.z=Math.max(hi.z,z);
+    }
     if(notes)bounds.expandByScalar(.013); // Include key-end travel behind the fulcrum.
-    boxes.push(bounds);
+    const offset=6*j/stride;
+    lo.toArray(boxes,offset);hi.toArray(boxes,offset+3);
   }
+  return boxes;
+}
+function chunks(geometry,notes){
+  const {position,tags}=geometry.attributes,idx=geometry.index.array;
+  const boxes=geometry.userData?.picking??pickBounds(geometry,notes),bounds=new T.Box3();
+  const u=new T.Vector3(),v=new T.Vector3(),w=new T.Vector3(),p=new T.Vector3();
   function vertex(dest,i) {
     dest.fromBufferAttribute(position,i);
     if(notes){
@@ -34,8 +48,9 @@ function chunks(geometry,notes) {
   }
   return ray=>{
     let nearest=Infinity,first=-1;
-    for(let j=0;j<boxes.length;j++){
-      if(!ray.intersectsBox(boxes[j]))continue;
+    for(let j=0;j<boxes.length/6;j++){
+      bounds.min.fromArray(boxes,j*6);bounds.max.fromArray(boxes,j*6+3);
+      if(!ray.intersectsBox(bounds))continue;
       const end=Math.min((j+1)*stride,idx.length);
       for(let t=j*stride;t<end;t+=3){
         if(!ray.intersectTriangle(vertex(u,idx[t]),vertex(v,idx[t+1]),vertex(w,idx[t+2]),false,p))continue;

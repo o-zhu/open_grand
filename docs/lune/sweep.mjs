@@ -8,7 +8,7 @@ import {gestures} from './gestures.mjs'
 const [ref,cache,mode]=process.argv.slice(2)
 assert.ok(ref&&cache,'Run verify.py to supply the Live archive and temporary audio folder')
 const physical=path.resolve(import.meta.dirname,'../../src/audio')
-const browser=await chromium.launch({channel:'chrome',headless:true})
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']})
 const rate=48000,extended=mode==='--extended'
 const trials=extended?gestures():null
 console.log('Chrome',browser.version())

@@ -1,3 +1,4 @@
+import {muteOutput} from './silent.mjs'
 // Use an unmodified build. This test only touches the camera and cover.
 import {chromium,webkit} from 'playwright-core'
 import {server} from '../tools/serve.mjs'
@@ -19,6 +20,7 @@ try{
     const touch=width<800
     const p=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch,
       reducedMotion:touch?'reduce':'no-preference'})
+    await muteOutput(p)
     p.on('pageerror',e=>errors.push(e.message))
     p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('404'))errors.push(m.text().slice(0,250))})
     const control=p.locator('#coverPosition')

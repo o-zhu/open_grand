@@ -49,7 +49,12 @@ python docs/lune/verify.py --extended
 
 Omit `--extended` for just the two 440-row tables. The verifier exports Live into temporary storage, runs [the sweep](sweep.mjs) with local routes and compares every column with the committed data. No sound is played. Numerical libraries and decoders may differ. Absolute tolerances are 10⁻⁶ for spectrum and peak and 10⁻⁵ elsewhere. The [regression test](../../tests/lune-decay.mjs) also checks the public solver at 44.1, 48 and 96 kHz against the 48 kHz reference levels without loading the archive.
 
-| Verified input | SHA-256 |
+The table records the original fit run. The [optimized renderer](../performance.md)
+keeps the same fitted bank and changes the order in which independent groups
+are evaluated. Its WebAssembly SHA-256 is
+`0720fbf7c12c9c96bdb63ad58d70a6134160969a23fbe576273379fec40a4ffd`.
+
+| Original verified input | SHA-256 |
 |---|---|
 | `src/audio/lune.wasm` | `daaf076800b72574dd590b1090846b9bff11e7714286797ab8ee66d354684980` |
 | `src/audio/lune.bin` | `522124f032259279bbadd5545e322c77d7acbfbd4ba12592313e212f4cacefa6` |

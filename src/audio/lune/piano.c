@@ -16,10 +16,18 @@ typedef struct {float f,q,lx,ly,rx,ry;} Mode;
 // of four, with silent lanes only at the end of the final group.
 typedef struct {int first,n;float contact,flight,life;} Strike;
 typedef struct {float freq,gain[127];} Course;
-static struct { Course curve[88];Strike branch[5][88];Mode modes[BANK_MODES]; } model;
-typedef struct {Vec x,y,r,s,c,d;int expire;} Group;
+typedef struct {Course curve[88];Strike branch[5][88];Mode modes[BANK_MODES];} Model;
+typedef struct {Vec x,y,r,s;} Group;
+typedef struct {Vec c,d;} Pole;
+// The host fills model, then init() derives the other tables at this rate.
+// Same-model, same-rate seek snapshots can omit this contiguous region.
+static struct {
+ Model model;
+ Pole poles[BANK_MODES/4];
+ int expiry[BANK_MODES/4];
+} bank;
 typedef struct {
- int key,age,end,groups,release,touch;
+ int key,age,end,groups,release,touch,first;
  float level,contact,transfer,loss,peak,rest;
  Group g[MAXMODES/4];
 } Voice;
@@ -37,19 +45,31 @@ static void room_init(int r){}
 static void room_reset(void){}
 static void room_process(float *x,int n){}
 #endif
-API int parameterBytes(void){return sizeof(model);}
+API int parameterBytes(void){return sizeof(bank.model);}
+API int immutableBytes(void){return sizeof(bank);}
 API void controls(float voice,float room,float reflection,int stop){
  shortStop=stop;
  colour=voice*22;wet=room;echo=reflection;
 }
-API void* params(void){return &model;}
+API void* params(void){return &bank.model;}
 API void space(int on){if(concert!=on)room_reset();concert=on;}
 API void reset(void){
  for(int i=0;i<VOICES;i++)voices[i].key=-1;
  for(int i=0;i<88;i++)down[i]=caught[i]=0;
  pedal=.10f;soft=hold=0;bed_reset();bed_dampers();room_reset();
 }
-API void init(int hz){rate=hz;room_init(rate);reset();}
+API void init(int hz){
+ // All strikes of a given mode share the same damped rotation. Move its
+ // trigonometry out of event(), including the first strike of a chord.
+ rate=hz;
+ for(int i=0;i<BANK_MODES;i++){
+  Mode a=bank.model.modes[i];int j=i/4,b=i%4;
+  if(!b)bank.expiry[j]=a.q>0?(int)(10.f*rate/a.q):0;
+  double omega=2*PI*a.f/rate,d=exp(-a.q/rate);
+  bank.poles[j].c[b]=cos(omega)*d;bank.poles[j].d[b]=sin(omega)*d;
+ }
+ room_init(rate);reset();
+}
 static void damp(Voice* v,float tau){
  if(v->release)return;
  v->release=1;
@@ -63,7 +83,6 @@ static void damp(Voice* v,float tau){
  v->rest=v->level*fraction;
 }
 static void dampers(void){
- bed_dampers();
  if(pedal>=.5f)return;
  for(int i=0;i<VOICES;i++){
   Voice* v=voices+i;int m=v->key;
@@ -80,7 +99,7 @@ static int layer(float v){
 static float pressure(int key,int velocity,int j){
  static const int knots[]={18,44,68,91,115};
  const float *db=attack_db[key];
- float *gain=model.curve[key].gain;
+ float *gain=bank.model.curve[key].gain;
  if(velocity<=18)return exp(.11512925465*(db[0]-db[j]))*pow(gain[0],(18-velocity)/17.);
  if(velocity>=115)return exp(.11512925465*(db[4]-db[j]))*pow(gain[126],(velocity-115)/12.);
  int i=1;
@@ -97,21 +116,22 @@ static void strike(int m,int velocity,int controller){
   if(a<lowest){slot=i;lowest=a;}
  }
  int j=layer(velocity+colour),normal=layer(velocity);
- Strike* p=&model.branch[j][m-21];
- if(p->n<1||p->n>MAXMODES||p->first<0||p->first>BANK_MODES-((p->n+3)&~3))return;
+ Strike* p=&bank.model.branch[j][m-21];
+ if(p->n<1||p->n>MAXMODES||p->first<0||(p->first&3)||p->first>BANK_MODES-((p->n+3)&~3))return;
  Voice *v=&voices[slot];
- v->key=m;v->touch=velocity;v->level=model.curve[m-21].gain[velocity-1];
+ v->key=m;v->touch=velocity;v->level=bank.model.curve[m-21].gain[velocity-1];
  if(controller)v->level=.70f*pressure(m-21,velocity,j);
  else if(j!=normal)v->level*=compensation[m-21][j]/compensation[m-21][normal];
  v->age=-(int)(p->flight*rate+.5);v->end=(int)((p->life-p->flight)*rate);
  v->release=0;v->loss=1;v->peak=v->rest=0;v->contact=1;v->transfer=exp(-p->contact/rate);
- v->groups=(p->n+3)/4;
- for(int i=0;i<4*v->groups;i++){
-  Mode a=model.modes[p->first+i];Group *g=&v->g[i/4];int b=i%4;
-  if(!b)g->expire=(int)(10.f*rate/a.q);
-  double omega=2*PI*a.f/rate,d=exp(-a.q/rate);
-  g->c[b]=cos(omega)*d;g->d[b]=sin(omega)*d;
-  g->x[b]=a.lx;g->y[b]=a.ly;g->r[b]=a.rx;g->s[b]=a.ry;
+ v->groups=(p->n+3)/4;v->first=p->first/4;
+ for(int i=0;i<v->groups;i++){
+  const Mode *a=bank.model.modes+p->first+4*i;
+  Group *g=&v->g[i];
+  #pragma clang loop unroll(full)
+  for(int b=0;b<4;b++){
+   g->x[b]=a[b].lx;g->y[b]=a[b].ly;g->r[b]=a[b].rx;g->s[b]=a[b].ry;
+  }
  }
 }
 API void event(int kind,int m,float v){
@@ -123,11 +143,15 @@ API void event(int kind,int m,float v){
    if(!hold||!v)for(int i=0;i<88;i++)caught[i]=v&&down[i];
    hold=v;
   }
-  dampers();return;
+  bed_dampers();dampers();return;
  }
  if(m<21||m>108)return;
- if(kind==2){down[m-21]=0;dampers();return;}
- down[m-21]=1;bed_dampers();
+ // A key event changes just one damper. Pedals still update the full bed.
+ int pressed=kind!=2;
+ if(down[m-21]!=pressed){
+  down[m-21]=pressed;bed_damper(m-21);
+ }
+ if(!pressed){dampers();return;}
  if(kind==1||kind==4){
   // The short concert shift keeps three wires under the hammer.
   // Estimate the extra drive from the ratio of two to three contacts.
@@ -137,6 +161,27 @@ API void event(int kind,int m,float v){
  }
 }
 
+// Several independent rotations can run while the preceding one finishes.
+// Preserve group order within each channel, including the final short batch.
+#define STRIKE_BATCH 3
+static inline __attribute__((always_inline))
+void advance(Group *state,const Pole *pole,int count,Vec *L,Vec *R,int start,int n){
+ Group g[STRIKE_BATCH];
+ #pragma clang loop unroll(full)
+ for(int k=0;k<count;k++)g[k]=state[k];
+ for(int i=start;i<n;i++){
+  #pragma clang fp reassociate(off)
+  #pragma clang loop unroll(full)
+  for(int k=0;k<count;k++){
+   Vec x=g[k].x,y=g[k].y,r=g[k].r,s=g[k].s,c=pole[k].c,d=pole[k].d;
+   L[i]+=x;R[i]+=r;
+   g[k].x=x*c+y*d;g[k].y=y*c-x*d;
+   g[k].r=r*c+s*d;g[k].s=s*c-r*d;
+  }
+ }
+ #pragma clang loop unroll(full)
+ for(int k=0;k<count;k++)state[k]=g[k];
+}
 static void evolve(Voice* v,int n){
  int start=0;
  if(v->age<0){
@@ -145,17 +190,12 @@ static void evolve(Voice* v,int n){
  }
  Vec L[BLOCK],R[BLOCK];
  for(int i=start;i<n;i++)L[i]=R[i]=(Vec){0};
- while(v->groups&&v->g[v->groups-1].expire<v->age)v->groups--;
- for(int j=0;j<v->groups;j++){
-  Group *g=v->g+j;
-  Vec x=g->x,y=g->y,r=g->r,s=g->s,c=g->c,d=g->d;
-  for(int i=start;i<n;i++){
-   L[i]+=x;R[i]+=r;
-   Vec u=x*c+y*d,w=r*c+s*d;
-   y=y*c-x*d;s=s*c-r*d;x=u;r=w;
-  }
-  g->x=x;g->y=y;g->r=r;g->s=s;
- }
+ while(v->groups&&bank.expiry[v->first+v->groups-1]<v->age)v->groups--;
+ int j=0;
+ for(;j+STRIKE_BATCH<=v->groups;j+=STRIKE_BATCH)
+  advance(v->g+j,bank.poles+v->first+j,STRIKE_BATCH,L,R,start,n);
+ for(;j<v->groups;j++)
+  advance(v->g+j,bank.poles+v->first+j,1,L,R,start,n);
  for(int i=start;i<n;i++){
   float a=v->level*(1-v->contact);
   int left=v->end-v->age;

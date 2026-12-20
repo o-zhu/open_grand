@@ -1,5 +1,9 @@
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 
+// Let pointer, keyboard and paint work run between OSMD initialization,
+// MusicXML layout and drawing, including in the single-file build.
+const yieldTask = ()=>globalThis.scheduler?.yield?.() ?? new Promise(resolve=>setTimeout(resolve,0))
+
 const ns = 'http://www.w3.org/2000/svg'
 const red = '#a33132'
 const key = (index,q)=>index+':'+Math.round(q*10000)
@@ -89,6 +93,8 @@ export async function mountNotation(el,score,onSeek) {
   surface.style.cssText='position:absolute;visibility:hidden;left:0;top:0;width:'+Math.max(660,Math.min(1600,Math.round(288*ratio)))+'px'
   pane.append(surface)
   el.replaceChildren(pane)
+  await yieldTask()
+  if (pane.parentNode !== el) return {update(){},dispose(){}}
   const osmd = new OpenSheetMusicDisplay(surface,{
     drawingParameters:'compact',backend:'svg',autoResize:false,disableCursor:true,
     drawCredits:false,drawTitle:false,drawComposer:false,drawPartNames:false,
@@ -96,8 +102,11 @@ export async function mountNotation(el,score,onSeek) {
     defaultColorMusic:'#27221c',defaultColorNotehead:'#27221c',
   })
   await osmd.load(score.xml)
+  await yieldTask()
   if (pane.parentNode !== el) return {update(){},dispose(){}}
   osmd.render()
+  await yieldTask()
+  if (pane.parentNode !== el) return {update(){},dispose(){}}
   const {book,cues} = systems(osmd,surface.querySelector('svg'),score)
   const style = document.createElement('style')
   style.textContent='.open-grand-playing path,.open-grand-playing{fill:'+red+'!important}'
@@ -147,5 +156,5 @@ export async function mountNotation(el,score,onSeek) {
   const observer = new ResizeObserver(()=>{if (current) pane.scrollTop=current.page.index*pane.clientHeight})
   observer.observe(pane)
   update(0)
-  return {update,dispose(){ observer.disconnect(); pane.remove() }}
+  return {engraved:true,update,dispose(){ observer.disconnect(); pane.remove() }}
 }

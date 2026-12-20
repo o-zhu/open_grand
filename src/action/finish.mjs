@@ -8,18 +8,22 @@ function generator(seed){
 function surface(kind) {
   const rand=generator(53), n=512, p=new Uint8Array(4*n*n)
   const t=Math.PI*2/n, albedo=new Uint8Array(p.length), lines=Array.from({length:n},()=>rand())
+  // All three phases in the weave are integer combinations of x and
+  // y. Reuse one period, including the negative phase at the left edge.
+  const sine=Float64Array.from({length:n},(_,i)=>Math.sin(i*t))
   const grain=a=>{
     const j=Math.floor(a), f=a-j
     return lines[j&511]*(1-f)+lines[(j+1)&511]*f
   }
   for(let y=0,i=0;y<n;y++) for(let x=0;x<n;x++) {
-    const a=x*t,b=y*t, noise=rand()+rand()-1
-    const r=y+5*Math.sin(a+b)+2.3*Math.sin(2*a+3*b)+.7*Math.sin(6*a-b)
+    const noise=rand()+rand()-1
+    const r=y+5*sine[(x+y)&511]+2.3*sine[(2*x+3*y)&511]+.7*sine[(6*x-y)&511]
     let color, depth
     if(kind==='wood'){
-      const ring=(.5+.5*Math.sin(r*t*9+grain(r*.25)))**7
+      const u=.5+.5*Math.sin(r*t*9+grain(r*.25)),u2=u*u
+      const ring=u2*u2*u2*u
       const pore=grain(r+noise*.7)
-      const fleck=grain(r*2+grain(x*.25))**4
+      const f=grain(r*2+grain(x*.25)),fleck=f*f*f*f
       color=238-31*ring+34*(pore-.5)-21*fleck+noise*27
       depth=145+67*pore-45*fleck-50*ring+noise*17
     }else{
@@ -27,8 +31,8 @@ function surface(kind) {
       color=205+fibre*65
       depth=99+fibre*135
     }
-    p.fill(Math.max(0,Math.min(255,depth)),i,i+3)
-    albedo.fill(Math.max(0,Math.min(255,color)),i,i+3)
+    p[i]=p[i+1]=p[i+2]=Math.max(0,Math.min(255,depth))
+    albedo[i]=albedo[i+1]=albedo[i+2]=Math.max(0,Math.min(255,color))
     p[i+3]=albedo[i+3]=255
     i+=4
   }
@@ -65,7 +69,9 @@ function tent() {
 }
 
 export function finishes(scene) {
-  const wood=surface('wood'), wool=surface('wool')
+  // The piano's instanced stack reads colour and grain parameters only.
+  // Generate the four 512² textures for the standalone Action view.
+  const wood=scene?surface('wood'):null, wool=scene?surface('wool'):null
   const paint=(name,color,roughness,metalness=0,map=null,period=0,grain=0)=>{
     const m=new T.MeshStandardMaterial({color,roughness,metalness,map,
       bumpMap:map?.bump||null,bumpScale:map===wood?.000032:.000085})

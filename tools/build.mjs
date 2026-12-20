@@ -3,8 +3,11 @@ import {repertoire} from '../src/score/score.mjs'
 import {cpSync,rmSync,mkdirSync,copyFileSync,existsSync,readFileSync,writeFileSync} from 'node:fs'
 rmSync('dist',{recursive:true,force:true});mkdirSync('dist')
 const opts={bundle:true,format:'esm',minify:true,target:['safari17','chrome120','firefox121'],legalComments:'eof',charset:'utf8',loader:{'.wasm':'binary'}}
+await build({...opts,entryPoints:['src/board/paint-worker.mjs'],outfile:'dist/paint.js'})
 await build({...opts,entryPoints:['src/board/worker.mjs'],outfile:'dist/field.js'})
-await build({...opts,entryPoints:{app:'src/app.mjs',methods:'src/methods.mjs',audition:'src/audio/audition.mjs'},splitting:true,outdir:'dist',chunkNames:'assets/[name]-[hash]'})
+await build({...opts,entryPoints:['src/instrument/assembly-worker.mjs'],outfile:'dist/assembly.js'})
+await build({...opts,entryPoints:{app:'src/app.mjs',methods:'src/methods.mjs',audition:'src/audio/audition.mjs'},define:{OPEN_GRAND_ASSEMBLY:'true'},splitting:true,outdir:'dist',chunkNames:'assets/[name]-[hash]'})
+await build({...opts,entryPoints:['src/audio/display-worker.mjs'],outfile:'dist/display.js'})
 await build({...opts,entryPoints:['src/audio/worklet.mjs'],outfile:'dist/worklet.js'})
 await build({...opts,entryPoints:['src/audio/export.mjs'],outfile:'dist/export.js'})
 // Keep the FLAC encoder self-contained for the portable player. Supply

@@ -14,7 +14,7 @@ static void bed_reset(void){
  double energy=0;
  for(int i=0;i<88;i++){
   int j=i/4,h=i%4;
-  double f=model.curve[i].freq;
+  double f=bank.model.curve[i].freq;
   double phi=2*PI*f/rate;
   double a=sqrt(2.*EXCHANGE/(rate*(1+f/2300)));
   bed[j].u[h]=a;energy+=a*a;
@@ -23,16 +23,17 @@ static void bed_reset(void){
  }
  reflect=sqrt(1-energy);
 }
-static void bed_dampers(void){
- for(int i=0;i<88;i++){
-  float f=model.curve[i].freq;
-  double q=.58+.00076*f+.00000055*f*f;
-  if(i<=70&&!down[i]&&!caught[i]&&pedal<.5f){
-   float z=(71-i)/71.f;
-   q+=1/((.022+.062*z*z)*(1+5*pedal));
-  }
-  bed[i/4].loss[i%4]=exp(-q/rate);
+static void bed_damper(int i){
+ float f=bank.model.curve[i].freq;
+ double q=.58+.00076*f+.00000055*f*f;
+ if(i<=70&&!down[i]&&!caught[i]&&pedal<.5f){
+  float z=(71-i)/71.f;
+  q+=1/((.022+.062*z*z)*(1+5*pedal));
  }
+ bed[i/4].loss[i%4]=exp(-q/rate);
+}
+static void bed_dampers(void){
+ for(int i=0;i<88;i++)bed_damper(i);
 }
 static void scatter(int n){
  for(int i=0;i<n;i++){

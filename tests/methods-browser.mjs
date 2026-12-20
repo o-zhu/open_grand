@@ -1,3 +1,4 @@
+import {muteOutput} from './silent.mjs'
 // Test the static site through the same public surfaces as a listener.
 // Run after node tools/read-scores.mjs and npm run build.
 import {chromium,webkit} from 'playwright-core'
@@ -33,6 +34,7 @@ laboratory(module).voicing(settings.voice)
 async function open(width){
   const mobile=width<720
   const ctx=await browser.newContext({viewport:{width,height:mobile?844:965},hasTouch:mobile,isMobile:mobile,acceptDownloads:true,serviceWorkers:'block'})
+  await muteOutput(ctx)
   const p=await ctx.newPage()
   p.on('pageerror',e=>issues.push(e.message))
   p.on('console',e=>{if(e.type()==='error')issues.push(e.text().slice(0,160))})

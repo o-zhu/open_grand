@@ -42,6 +42,7 @@ packed mesh and tables. Further checks are grouped by what changed.
 | --- | --- | --- |
 | `npm run test:geometry` | Geometry subset, clear surfaces and mechanical constraints | None |
 | `npm run test:browser` | Rebuild, play, seek, import, export and inspect multiple layouts | Google Chrome and Playwright WebKit |
+| `npm run benchmark` | [Silent playback and graphics timings](docs/performance.md) with optional local load | Google Chrome |
 | `npm run test:portable` | Exercise the single HTML through `file:` in both browsers | Same browsers, about 20 MiB for output |
 | `npm run test:physics` | Numerical checks including isolated contributions and modal projections | Python, Clang with WebAssembly SIMD and C23 `#embed` support, `wasm-ld` |
 | `npm run test:concert` | Headroom stress cases and full performance renders | Google Chrome for score extraction, substantial CPU time |
@@ -51,6 +52,10 @@ For the browser groups, install desktop Chrome and run
 `npx playwright-core install webkit` for the revision in the lockfile.
 Allow time for the first WebKit load of the offline page. Run groups
 one at a time when they write to the same build directory.
+
+Use `await muteOutput(page)` from [the test helper](tests/silent.mjs) before
+navigating any page that can generate audio. Headless WebKit can use the
+speakers. Record or meter signals upstream of the test page's final gain.
 
 For numerical work on a Unix-like system, use a Python 3.12 environment.
 

@@ -1,3 +1,4 @@
+import {muteOutput} from './silent.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
@@ -11,6 +12,7 @@ await build({entryPoints:['src/score/score.mjs'],bundle:true,format:'esm',splitt
 const browser = await chromium.launch({channel:'chrome',headless:true})
 try {
   const page = await browser.newPage({reducedMotion:'reduce'})
+  await muteOutput(page)
   const unexpected = []
   page.on('pageerror',err=>unexpected.push(err.message))
   page.on('console',m=>{if (m.type()==='warning' || m.type()==='error') console.warn(m.text().slice(0,300))})

@@ -1,3 +1,4 @@
+import {muteOutput} from './silent.mjs'
 // End-to-end tests of a prebuilt, unmodified dist. No app imports or test hooks.
 // node tests/site.mjs        (installed Chrome)
 // node tests/site.mjs --webkit  (matching Playwright WebKit installation)
@@ -105,6 +106,7 @@ async function exercise(browser,origin,mobile){
   const step=name=>{run.steps.push(name);console.log(output,label,name)}
   const ctx=await browser.newContext({viewport,hasTouch:mobile,isMobile:mobile,acceptDownloads:true,
     serviceWorkers:'block',reducedMotion:'reduce'})
+  await muteOutput(ctx)
   await ctx.route('**/*',r=>{
     const url=new URL(r.request().url())
     if(url.pathname.startsWith('/lune/')){run.errors.push(url.pathname);return r.abort()}
@@ -470,6 +472,7 @@ try{
   report.browser=browser.version()
   for(const mobile of [false,true])await exercise(browser,origin,mobile)
   const page=await browser.newPage()
+  await muteOutput(page)
   if(portable&&useWebKit)page.setDefaultNavigationTimeout(120000)
   try{
     const home=portable?.href??origin+'/'

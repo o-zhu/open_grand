@@ -11,6 +11,7 @@
     "test:geometry": "node tools/test.mjs geometry",
     "test:physics": "node tools/test.mjs physics",
     "test:browser": "npm run build && npm run scores && node tools/test.mjs browser",
+    "benchmark": "npm run build && node tools/benchmark.mjs",
     "test:velocity": "node tools/test.mjs velocity",
     "test:concert": "npm run scores && node tools/test.mjs concert",
     "scores": "node tools/read-scores.mjs",

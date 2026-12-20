@@ -1,3 +1,4 @@
+import {muteOutput} from './silent.mjs'
 // Delay the physical audio worklet, then deny all network traffic. Inspect
 // the worklet clock and the key poses sent to WebGL by the player.
 import assert from 'node:assert/strict'
@@ -9,6 +10,7 @@ await once(site,'listening')
 const browser=process.argv.includes('--webkit')?await webkit.launch():await chromium.launch({channel:'chrome'})
 try{
   const p=await browser.newPage({viewport:{width:1060,height:610}})
+  await muteOutput(p)
   const errors=[],requests=[]
   p.on('pageerror',e=>errors.push(e.message))
   let offline=false
@@ -39,6 +41,8 @@ try{
           if(data.type!=='anchor')return
           ctx=this.context
           epoch=data.context-data.pos
+          run.resumed=data.resumed
+          run.position=data.pos
           run.starts++
         })
       }
@@ -89,7 +93,32 @@ try{
   await p.waitForFunction(t=>+document.querySelector('#seek').value>+t+.4,paused)
   const final=await p.evaluate(()=>window.probe)
   assert(final.starts>initial.starts)
+  assert(final.resumed,'An unchanged score should resume even without a seek worker')
   assert.equal(final.early,0)
+  // Retain only clean, unchanged music. Never resume stale controls,
+  // a superseded position, or a live key in the middle of the score.
+  for(const change of ['volume','seek','pedal','live','clean','overdub']){
+    if(change==='overdub'){
+      await p.keyboard.press('KeyF')
+      await p.waitForTimeout(90)
+    }
+    await p.click('#play')
+    if(change==='live')await p.keyboard.press('KeyS')
+    if(change==='seek')await seek(33.51)
+    if(change==='volume'||change==='pedal')await p.evaluate(change=>{
+      const input=document.getElementById(change==='volume'?'volume':'sustainDepth')
+      input.value=change==='volume'?53:62
+      input.dispatchEvent(new Event('input'))
+    },change)
+    await p.waitForTimeout(100)
+    const before=await p.evaluate(()=>window.probe.starts)
+    await p.click('#play')
+    await p.waitForFunction(n=>window.probe.starts>n,before)
+    const result=await p.evaluate(()=>window.probe)
+    assert.equal(result.resumed,change==='clean',change)
+    if(change==='seek')assert(Math.abs(result.position-33.51)<.01)
+    await p.waitForFunction(t=>+document.querySelector('#seek').value>t+.2,result.position)
+  }
   assert.deepEqual(errors,[])
   assert(initial.offsets.length&&initial.offsets.every(x=>Math.abs(x)<.06),JSON.stringify(initial))
   console.log('Live startup, offline seek and resume passed',initial.offsets)

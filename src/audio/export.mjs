@@ -1,10 +1,19 @@
 import {physicalWave} from './offline.mjs'
-import {prepareSeek} from './seek.mjs'
+import {preparedEngine} from './transport.mjs'
+import {preroll} from './seek.mjs'
+import {makeDSP} from './voicing.mjs'
+import {mechanismImage} from './image.mjs'
 
 self.onmessage=async({data})=>{
   try{
+    if(data.prime){
+      const {module,scale,fit,rate}=data
+      const image=mechanismImage(module,makeDSP(module,scale,rate,fit).d,rate)
+      self.postMessage(image,[image.data.buffer,image.spans.buffer])
+      return
+    }
     if(data.seek){
-      const state=prepareSeek(data)
+      const state=preroll(preparedEngine(data,data.rate),data)
       self.postMessage(state,[state.memory,state.luneMemory].filter(Boolean))
       return
     }

@@ -6,9 +6,9 @@ import fit from './model.json' with {type:'json'}
 
 // An independent copy of the same hammer and string integrator. It may be
 // interrogated without changing a single running string in the performance.
-export function laboratory(module,params=fit){
+export function laboratory(module,params=fit,prepared){
   const rate=48000
-  const probe=makeDSP(module,scale,rate,params).d
+  const probe=prepared??makeDSP(module,scale,rate,params).d
   const cache=new Map()
   let concert=false
   function measure(midi,velocity,soft=false,trace=false){
@@ -68,12 +68,15 @@ export function laboratory(module,params=fit){
   }
   measure.bySpeed=solve
   const contact=(m,v)=>measure(m,v)
+  // collision() in core.c stops by 19 ms plus two 48 kHz samples.
+  // diagnostic(1) clamps the rebound speed to zero from below.
+  const activate=()=>setContactModel(contact,.020)
   measure.shiftStop=alt=>{
     if(concert===!!alt)return
     concert=!!alt
     probe.shiftStop(+concert)
     cache.clear()
-    setContactModel(contact)
+    activate()
   }
   let current=0
   measure.voicing=value=>{
@@ -81,8 +84,8 @@ export function laboratory(module,params=fit){
     current=value
     probe.voicing(value)
     cache.clear()
-    setContactModel(contact)
+    activate()
   }
-  setContactModel(contact)
+  activate()
   return measure
 }

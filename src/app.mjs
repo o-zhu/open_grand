@@ -11,8 +11,7 @@ import {strike,stateAt} from './action/action.mjs'
 import {forwardPress} from './action/force.mjs'
 import {plan,atOrBefore,KEY,HIT,UP,PEDAL,playerGain,concertPreset as defaults} from './audio/sequence.mjs'
 import * as audio from './audio/player.mjs'
-import {makeStage,pianoViews,actionViews,viewGroups} from './stage.mjs'
-import {diagrams} from './instrument/workshop.mjs'
+import {pianoViews,actionViews,viewGroups,diagrams} from './views.mjs'
 
 const $=id=>document.getElementById(id)
 const all=s=>Array.from(document.querySelectorAll(s))
@@ -279,6 +278,7 @@ function stateButton(){
   icon($('play').firstElementChild,label.toLowerCase())
   $('play').title=label+' (space)';$('play').setAttribute('aria-label',label)
   document.body.dataset.playing=String(playing)
+  backgroundPlayback()
 }
 function elapsed(){
   const seek=$('seek'),now=clock(at),end=clock(song.duration),label=now+' of '+end
@@ -293,12 +293,14 @@ $('loop').onclick=()=>{
   $('loop').title=loop?'Stop looping this piece':'Loop current piece'
   say(loop?'Looping this piece':'Loop off · Playing in order',2100)
 }
-function stop(tail=false){
+function stop(tail=false,pause=false){
   if(loadingPiece&&song){loadVersion++;loadingPiece=false}
   clearStrikeNotice()
   run++;pointers.clear()
   if(playing)at=clamp(audio.position(),0,song.duration)
-  starting=false;playing=false;audio.stop(tail);stateButton();inspector.clear();captured.clear()
+  starting=false;playing=false
+  audio.stop(tail,pause?{song,t:at,held:manualStops()}:null)
+  stateButton();inspector.clear();captured.clear()
   live.clear();held.clear();midiAccess?.clearKeys();slowTest=null;invalidate()
 }
 async function play(){
@@ -318,28 +320,30 @@ async function play(){
     playing=true;audio.go(song,at,manualStops());syncPedals();stateButton();invalidate()
   }catch(err){if(run===r){stop();fail(err)}}
 }
-function seek(t){
+function seek(t,drag=false){
   if(!song)return
   fieldView?.reset()
   if(playing&&loadingPiece){loadVersion++;loadingPiece=false}
   if(slowTest){stop()}
   if(playing){live.clear();held.clear();midiAccess?.clearKeys();captured.clear()}
   at=clamp(t,0,song.duration)
-  if(playing){audio.go(song,at,manualStops());syncPedals()}
-  elapsed();sheet?.update(at*song.tempo);invalidate()
+  if(playing){audio.go(song,at,manualStops(),false,drag);syncPedals()}
+  else if(!bouncing&&!live.size)audio.cueResume(song,at,manualStops())
+  if(!document.hidden){sheet?.update(at*song.tempo);elapsed()}
+  invalidate()
 }
 function retime(){
   if(!score)return
   const scoreTime=at*(song?.tempo||1)
   song=plan(score,+$('tempo').value/100,$('continuous').checked)
-  seek(scoreTime/song.tempo)
+  seek(scoreTime/song.tempo,true)
 }
 async function choose(i,resume=false,file=null,from=0){
   const ticket=++loadVersion
   loadingPiece=true
   try{
     const unlocked=resume?audio.unlock():null
-    const loaded=await loadScore(file||library[i].score||library[i].id)
+    const loaded=await loadScore(file||library[i].score||library[i].id,true)
     await audio.primed
     if(unlocked)await unlocked
     if(ticket!==loadVersion)return
@@ -350,6 +354,7 @@ async function choose(i,resume=false,file=null,from=0){
       library=playlist(item)
       i=library.indexOf(item)
     }
+    forgetSheet()
     index=i;score=loaded;at=0
     if(popup==='pieces')buildLibrary()
     text('title',score.title);text('composer',score.composer);attachCredit($('library'),score.id)
@@ -366,32 +371,61 @@ async function choose(i,resume=false,file=null,from=0){
     fail(e)
   }
 }
+let scoreDeferred=false,savedSheet,forgetTimer
+function forgetSheet(){
+  clearTimeout(forgetTimer)
+  scoreVersion++
+  sheet?.dispose()
+  savedSheet?.dispose()
+  sheet=savedSheet=null
+  $('sheet').replaceChildren()
+}
+function leaveScore(){
+  scoreVersion++
+  if(!sheet){
+    if(!savedSheet)$('sheet').replaceChildren()
+    return
+  }
+  // Allow a quick look at the mechanism without having to re-engrave a
+  // whole piece on return. Keep only this score, for at most eight seconds.
+  if(!sheet.engraved||document.hidden){forgetSheet();return}
+  savedSheet=sheet;sheet=null
+  forgetTimer=setTimeout(forgetSheet,8000)
+}
 async function engrave(){
   if(!score)return
+  scoreDeferred=document.hidden
+  if(scoreDeferred)return
+  const el=$('sheet')
+  if(savedSheet){
+    clearTimeout(forgetTimer)
+    sheet=savedSheet;savedSheet=null
+  }
+  if(sheet){sheet.update(at*song.tempo);return}
   const id=++scoreVersion
-  sheet?.dispose();sheet=null
-  const el=$('sheet');el.replaceChildren()
+  el.replaceChildren()
   try{
-    const next=await mountScore(el,score,t=>seek(t/song.tempo))
-    if(id!==scoreVersion){next.dispose();return}
+    const next=await mountScore(el,score,t=>seek(t/song.tempo),()=>id===scoreVersion)
+    if(id!==scoreVersion){next?.dispose();return}
     sheet=next;sheet.update(at*song.tempo)
-  }catch(e){fail(e)}
+  }catch(e){if(id===scoreVersion)fail(e)}
 }
 async function show(view){
   if(tab==='action'&&slowTest)stop()
-  dismiss();tab=view;audio.watchBoard(view==='board',requestDraw);document.body.dataset.view=view
+  dismiss();tab=view;document.body.dataset.view=view
+  if(tab!=='board')ensureStage()
   if(vibrations)showVibrations(true)
   all('nav button').forEach(b=>pressed(b,b.dataset.view===view))
   const action=tab==='action'
   for(const id of ['actionTools','diagnosis'])$(id).hidden=!action
   $('sheet').hidden=tab!=='score';$('board').hidden=tab!=='board'
   if(tab==='score')engrave()
-  else{scoreVersion++;sheet?.dispose();sheet=null}
+  else leaveScore()
   if(tab!=='board'){board?.dispose();board=null}
   else if(!board){
     const {mountBoard}=await import('./board/display.mjs')
     if(tab!=='board'||board)return
-    board=mountBoard($('board'),m=>tone(m,63,.95),requestDraw)
+    board=mountBoard($('board'),m=>tone(m,63,.95),requestDraw,on=>audio.watchBoard(on,requestDraw))
   }
   pose=action?'side':tab==='score'?'keys':'grand'
   text('shot',(action?actionViews:pianoViews)[pose])
@@ -399,9 +433,13 @@ async function show(view){
   if(tab!=='action')stage?.setFallboard(+$('coverPosition').value/100)
   invalidate()
 }
-$('play').onclick=()=>{dismiss();if(playing||starting)stop();else play()}
+$('play').onclick=()=>{
+  dismiss()
+  if(!playing&&!starting){play();return}
+  stop(false,playing&&!bouncing&&!document.body.dataset.seeking)
+}
 for(const [id,step] of [['next',1],['previous',-1]])$(id).onclick=()=>choose((index+step+library.length)%library.length,playing)
-$('seek').oninput=e=>seek(+e.target.value)
+$('seek').oninput=e=>seek(+e.target.value,true)
 $('import').onclick=()=>$('file').click()
 $('file').onchange=e=>{const f=e.target.files[0];if(f)choose(-1,false,f);e.target.value=''}
 window.ondragover=e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();$('drop').hidden=false}}
@@ -817,6 +855,7 @@ function midiSource(){
 }
 function updateMidiInputs(n){
   midiConnected=!!n
+  audio.keepInput(midiConnected)
   $('midiTouch').parentElement.hidden=!n
 }
 $('midi').onclick=async()=>{
@@ -903,17 +942,32 @@ function updatePlayback(){
     if(index+1===library.length){stop(true);at=song.duration}
     else if(time>=song.duration+betweenPieces)choose(index+1,true)
   }
-  elapsed();sheet?.update(at*song.tempo)
+  if(!document.hidden){sheet?.update(at*song.tempo);elapsed()}
 }
 // Background tabs may suspend animation frames while audio keeps running.
-let background
-document.addEventListener('visibilitychange',()=>{
+let background,releaseTimer
+function backgroundPlayback(){
   clearInterval(background)
-  if(document.hidden)background=setInterval(updatePlayback,250)
-  else invalidate()
+  if(document.hidden&&playing)background=setInterval(updatePlayback,250)
+}
+document.addEventListener('visibilitychange',()=>{
+  audio.showVisuals(!document.hidden)
+  backgroundPlayback()
+  clearTimeout(releaseTimer)
+  if(document.hidden){
+    if(savedSheet)forgetSheet()
+    // Avoid reallocating large surfaces on a momentary tab switch.
+    releaseTimer=setTimeout(()=>stage?.releaseCaches(),5000)
+  }else{
+    if(tab!=='board')ensureStage()
+    if(tab==='score'&&scoreDeferred)engrave()
+    if(song){sheet?.update(at*song.tempo);elapsed()}
+    invalidate()
+  }
 })
 function draw(t){
   drawQueued=false
+  if(document.hidden)return
   // Predict one display refresh, never accumulate animation time. A
   // dropped frame simply takes the pose at the new audio timestamp.
   const interval=t-lastFrame
@@ -983,6 +1037,7 @@ function draw(t){
   if(animate||stage?.pending())requestDraw()
 }
 let lastSelected=sample(single().n,0,false)
+let stageStarted=false
 const request=new URLSearchParams(location.search)
 if(request.get('room')==='dry')$('venue').value='dry'
 if(request.get('action')==='0')setRange('actionNoise',0)
@@ -1022,14 +1077,24 @@ function gesture(midi,down,force){
     else if(!pointers.has(midi))pressLive(midi,v,.075)
   }).catch(fail)
 }
-makeStage(m=>m? tone(m,Math.max(1,+$('velocity').value)):playSingle(),fail,gesture,
-  code=>$(pedalButtons[code]).click(),requestDraw).then(s=>{
-  stage=s;stage.select(tab,pose);stage.setLights($('glint').checked);stage.labels(showLabels);invalidate()
-  stage.setLid(lid,false)
-  stage.setDesk(desk,false)
-  if(tab==='piano')setCover($('coverPosition').value)
-}).catch(e=>{
-  console.error(e);say('3D graphics are unavailable. You can still listen and follow the score.',8000)
-  document.body.dataset.scene='fallback'
-})
+// A direct Soundboard link works without a WebGL context or the 3D meshes.
+function ensureStage(){
+  if(stageStarted||tab==='board'||document.hidden)return
+  stageStarted=true
+  import('./stage.mjs').then(async({makeStage})=>{
+    // A tab switch can land while the stage code is in flight. Don't
+    // start a large assembly for a view the user has already left.
+    if(tab==='board'||document.hidden){stageStarted=false;return}
+    const s=await makeStage(m=>m? tone(m,Math.max(1,+$('velocity').value)):playSingle(),fail,gesture,
+      code=>$(pedalButtons[code]).click(),requestDraw,tab)
+    stage=s;stage.select(tab,pose);stage.setLights($('glint').checked);stage.labels(showLabels);invalidate()
+    stage.setLid(lid,false)
+    stage.setDesk(desk,false)
+    if(tab==='piano')setCover($('coverPosition').value)
+  }).catch(e=>{
+    console.error(e);say('3D graphics are unavailable. You can still listen and follow the score.',8000)
+    document.body.dataset.scene='fallback'
+  })
+}
+ensureStage()
 requestDraw()

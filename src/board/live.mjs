@@ -1,6 +1,6 @@
 import binary from './project.wasm'
-import {frequencies,liveGrid} from './live-grid.mjs'
-import {makeBasis,projector} from './projection.mjs'
+import map from './live-map.json' with {type:'json'}
+import {mapProjector} from './projection.mjs'
 import {PlateHistory,selectFrames,snapshot} from './history.mjs'
 import {livePaint} from './live-paint.mjs'
 import {field as grid} from './field.mjs'
@@ -11,7 +11,7 @@ const set=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value}
 const quiet=2e-10, floor=2e-8, slowdown=160, interval=.024
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi))
-const basis=makeBasis(frequencies,liveGrid)
+const {frequencies}=map
 const module=new WebAssembly.Module(binary)
 
 // Colour is relative across the whole board. One common, slowly falling
@@ -21,12 +21,13 @@ export function mountLive(canvas,heardTime,parts,play,makeWorker){
   const history=new PlateHistory()
   const root=$('resonance'),replay=$('replay'),envelope=$('envelope')
   let enabled=false,handle=null,changed=true,hover=null,signed=false,selected=60
-  let worker,local,job,ready=false,epoch=0,budget=192
+  let worker,local,job,ready=false,epoch=0,budget=192,hiddenAt=null
+  let releaseTimer
   let lastTime=-Infinity,lastFrame=0,lastPaint=0,ceiling=floor,peak=0
   let clip,origin=0,renderedNotes=[],clipAge=0
 
   function wake(){
-    if(enabled&&handle===null)handle=requestAnimationFrame(draw)
+    if(enabled&&!document.hidden&&handle===null)handle=requestAnimationFrame(draw)
   }
   function invalidate(){changed=true;wake()}
   function paintFrame(){
@@ -37,7 +38,7 @@ export function mountLive(canvas,heardTime,parts,play,makeWorker){
     changed=false
   }
   function resize(){
-    if(!enabled)return
+    if(!enabled||document.hidden)return
     paint.resize()
     invalidate()
   }
@@ -84,7 +85,7 @@ export function mountLive(canvas,heardTime,parts,play,makeWorker){
   replay.onclick=()=>{if(clip)display(true)}
 
   function observe(data,reason){
-    if(!enabled)return
+    if(!enabled||document.hidden)return
     if(!data){
       history.reset()
       if(reason==='play'&&!signed)clearClip()
@@ -98,7 +99,7 @@ export function mountLive(canvas,heardTime,parts,play,makeWorker){
   function receive({values,elapsed}){
     const request=job
     job=null
-    if(!enabled||request?.epoch!==epoch)return
+    if(!enabled||document.hidden||request?.epoch!==epoch)return
     const now=performance.now()
     const dt=lastPaint?clamp((now-lastPaint)*.001,.001,.2):.05
     lastPaint=now
@@ -148,22 +149,25 @@ export function mountLive(canvas,heardTime,parts,play,makeWorker){
   }
   function fallback(){
     worker?.terminate();worker=null;job=null
-    local??=projector(module,basis)
+    if(!enabled||document.hidden){ready=false;return}
+    local??=mapProjector(module,map)
     ready=true;budget=32
     lastTime=-Infinity
   }
   function connect(){
-    // One worker while visible, no worker or audio copies while hidden.
+    // Keep a single outstanding projection and use the local fallback on
+    // browsers that block workers, including restricted file origins.
     try{
       worker=makeWorker()
       worker.onmessage=({data})=>{if(data.ready)ready=true;else receive(data)}
       worker.onerror=e=>{e.preventDefault();fallback()}
-      worker.postMessage({module,basis})
+      worker.postMessage({module,map})
     }catch{fallback()}
   }
   const silence=new Float32Array(field.length)
   function draw(now){
     handle=null
+    if(!enabled||document.hidden)return
     if(changed)paintFrame()
     // A quiet board sleeps until a new packet or user interaction.
     if(!signed&&peak<=quiet&&(!history.size||heardTime()-history.time>=.065))return
@@ -192,16 +196,41 @@ export function mountLive(canvas,heardTime,parts,play,makeWorker){
       if(peak<=quiet){field.fill(0);invalidate()}
     }
   }
+  function visibility(){
+    clearTimeout(releaseTimer)
+    if(document.hidden){
+      // Let the one outstanding job finish, but never paint its stale
+      // result. An idle worker waits for requests without running a timer.
+      epoch++;hiddenAt=performance.now()
+      cancelAnimationFrame(handle);handle=null
+      history.reset()
+      // A quick tab switch should not restart the shader compiler. Let
+      // an extended absence give the GPU device and both banks back.
+      releaseTimer=setTimeout(()=>{
+        worker?.terminate();worker=local=job=null;ready=false
+      },5000)
+      return
+    }
+    if(hiddenAt!==null){
+      if(signed)origin+=performance.now()-hiddenAt
+      else display(false)
+      hiddenAt=null
+    }
+    if(!worker&&!ready)connect()
+    resize()
+  }
   function start(){
     if(enabled)return
     enabled=true
     clearClip();display(false)
-    resize();observer.observe(canvas);connect()
-    wake()
+    document.addEventListener('visibilitychange',visibility)
+    observer.observe(canvas);visibility()
   }
   function stop(){
-    enabled=false;epoch++;ready=false;job=null
-    worker?.terminate();worker=null
+    enabled=false;epoch++;ready=false;job=null;hiddenAt=null
+    clearTimeout(releaseTimer)
+    worker?.terminate();worker=local=null
+    document.removeEventListener('visibilitychange',visibility)
     observer.disconnect();cancelAnimationFrame(handle);handle=null
     history.reset();clearClip()
   }

@@ -1,6 +1,7 @@
 // The grand has individually scaled courses. These are
 // geometric construction dimensions in metres, not a tuning table.
-import { MathUtils as M } from 'three';
+// The acoustic scale is also needed on the 2D Soundboard page.
+import { lerp, smoothstep, smootherstep } from 'three/src/math/MathUtils.js';
 
 // Nominal winding gaps from the A/B method. These are estimates.
 // The string solver and visible jackets share these distances in metres.
@@ -53,7 +54,7 @@ const interpolate=(table,key,col=1,log=false)=>{
   if(j<0||key<table[0][0])throw Error('Key outside the scale');
   if(!j)return table[0][col];
   const a=table[j-1],b=table[j],t=(key-a[0])/(b[0]-a[0]);
-  return log?a[col]*(b[col]/a[col])**t:M.lerp(a[col],b[col],t);
+  return log?a[col]*(b[col]/a[col])**t:lerp(a[col],b[col],t);
 };
 // Twelve gauges from a service chart, starting at C8.
 // Steel wire diameters in mm. Diameters of the wound strings are estimates.
@@ -79,7 +80,7 @@ export function surveyBridge(k) {
   return [surveyFront(k)+Math.sqrt(L*L-(.842-y)**2-(z-station(k))**2),y,z];
 }
 // One rail at the edge of the pinblock, shared by several sections.
-export const capo=z=>.46+.097*M.smootherstep(z,-.79,.27)-.009*M.smoothstep(z,.12,.47);
+export const capo=z=>.46+.097*smootherstep(z,-.79,.27)-.009*smoothstep(z,.12,.47);
 // Nominal impact distance as a fraction of the speaking length, from
 // the seven scale anchors of Chabassier et al. with small regulation
 // offsets. Shared by the register, shank lever arms and the wire trace.
@@ -101,7 +102,7 @@ export const tenorOffset=-.016;
 const offsets=Array.from({length:88},(_,k)=>{
   if(k>=36)return k<53?tenorOffset:0;
   const [bx,,bz]=surveyBridge(k),at=strikeFraction(k+21);
-  const x=M.lerp(surveyFront(k),bx,at),z=M.lerp(station(k),bz,at);
+  const x=lerp(surveyFront(k),bx,at),z=lerp(station(k),bz,at);
   const target=k<20?.618-.060*(z+.637):.600-.0995*(z+.334643);
   return target-x;
 });
@@ -126,12 +127,12 @@ export const bridges=[low.map(a=>a[0]),[20,23,26,29,32,35,38,40,43,46,49,51,52,5
 // Shared by the physical felt meshes and the string-mode damping integral.
 export function damperPatches(i,c=course(i)){
   if(i>=71)return null
-  const high=M.smoothstep(i,36,70)
+  const high=smoothstep(i,36,70)
   // Centre the pair 60 mm behind the strike in case X, except at F2.
   // There two 7/8 inch pieces end ahead of the crossing E2 copper.
   const behind=(i===20?.0445:.060)/(c.end[0]-c.x)
-  const length=i===20?.054:c.bass?.0883:M.lerp(.0747,.0586,high)
-  const size=i===20?.022225:i<8?.0254:M.lerp(.02858,.01905,high)
+  const length=i===20?.054:c.bass?.0883:lerp(.0747,.0586,high)
+  const size=i===20?.022225:i<8?.0254:lerp(.02858,.01905,high)
   const offset=length*.5-.00172-size*.5
   return {high,length,size,offset,behind}
 }

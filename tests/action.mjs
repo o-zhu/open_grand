@@ -3,7 +3,7 @@ import * as T from 'three'
 import {strike,stateAt,setContactModel,returnTime,resetTime,planRepeat,damperPickup} from '../src/action/action.mjs'
 import {keyFor,drivenHeight,linkage,around,turn,sub,capstan,roller,jackLength,radius,button,tender,
   K,H,W,R,U,restJack,keyLimit,escapeHeight,trigger,blow,dip,check,letOff} from '../src/action/linkage.mjs'
-import {createAction,createStackCompanion} from '../src/action/scene.mjs'
+import {createAction,createStackCompanion,samePose} from '../src/action/scene.mjs'
 
 function near(a,b,tolerance=1e-8){
   assert.ok(Math.abs(a-b)<=tolerance,`${a} should be within ${tolerance} of ${b}`)
@@ -139,6 +139,13 @@ for(const oldV of [1,22,64,127])for(const velocity of [1,4,33,66,127]){
 results.repeats={solved,worst}
 
 // Independent geometry checks using the displayed meshes in world coordinates.
+const unmoving={midi:60,...stateAt(60,64,-1),elapsed:.91,soft:false,concert:true}
+assert(samePose(unmoving,{...unmoving,elapsed:1.17}))
+for(const change of [{midi:61},{hammer:.01},{key:.01},{jackHold:.1},{damper:.1},
+    {pedal:.1},{soft:true},{concert:false},{impact:{}}]){
+  assert(!samePose(unmoving,{...unmoving,...change}),JSON.stringify(change))
+  assert(!samePose({...unmoving,...change},unmoving),JSON.stringify(change))
+}
 const study=createAction()
 const item=name=>study.scene.getObjectByName(name)
 const bounds=o=>new T.Box3().setFromObject(o,true)

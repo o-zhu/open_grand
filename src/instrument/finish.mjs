@@ -94,6 +94,7 @@ vec3 room(vec3 p,vec3 r,float rough) {
 `;
 export const solidVertex=`
   attribute vec4 finish,tags;
+  uniform highp sampler2D materialMap;
   uniform vec4 notes[88];
   uniform vec2 keyMotion[88];
   uniform vec3 levers,caught;
@@ -110,7 +111,10 @@ export const solidVertex=`
       p=(instanceMatrix*vec4(position,1.)).xyz;
       mat3 axes=mat3(instanceMatrix);
       n=normalize(axes*(normal/vec3(dot(axes[0],axes[0]),dot(axes[1],axes[1]),dot(axes[2],axes[2]))));
-    #endif
+      // All instanced parts are rigid in the pivot's local frame.
+      // Their full pose is already carried by the instance transform.
+      const float mode=0.,activity=0.;
+    #else
     float mode=floor(tags.w/128.);
     float activity=tags.y==68.||tags.y==73.?tags.w*.0245436926:0.;
     if(tags.y==76.)activity=.065+.000375*tags.w;
@@ -127,8 +131,17 @@ export const solidVertex=`
       }else{p.y+=key.y*.005;activity=key.w;}
     }
     ${trapMotion}
+    #endif
     vec4 world=modelMatrix*vec4(p,1.);
     P=(mode==15.||mode==${coverMode}.)?world.xyz:p;N=mat3(modelMatrix)*n;normalSample=N;paint=finish;state=vec4(tags.xyz,activity);
+    #ifndef USE_INSTANCING
+    if(tags.x>=256.){
+      int id=int(tags.x)-256;
+      paint=texelFetch(materialMap,ivec2(id,0),0);
+      state.x=texelFetch(materialMap,ivec2(id,1),0).x;
+      state.z=texelFetch(materialMap,ivec2(int(tags.z),1),0).y;
+    }
+    #endif
     // The two horizontal outer faces are exposed only when closed.
     // Remove the opposing leaf's baked shadow once they unfold.
     if(mode==15.&&N.y>.9999&&(tags.y==61.||tags.y==5.))state.z=1.;

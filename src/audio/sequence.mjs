@@ -1,6 +1,19 @@
-import {strike,resetTime,planRepeat} from '../action/action.mjs'
+import {approach,resetTime,repeatApproach} from '../action/action.mjs'
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 export const KEY=0,HIT=1,UP=2,PEDAL=3
+// Transfer one contiguous buffer for a long score instead of deserializing
+// thousands of small arrays on the audio thread. Keep all four doubles,
+// including sub-sample times, and leave extended live gestures untouched.
+export function packEvents(events){
+  if(events.length<256)return events
+  const table=new Float64Array(events.length*4)
+  for(let i=0;i<events.length;i++){
+    const e=events[i]
+    if(e.length!==4)return events
+    table[4*i]=e[0];table[4*i+1]=e[1];table[4*i+2]=e[2];table[4*i+3]=e[3]
+  }
+  return {table,length:events.length}
+}
 // Score times are string onsets. The finger must begin *before* those times.
 // The acoustic and visible paths consume the same plan.
 export function plan(score,tempo=1,continuous=false){
@@ -8,7 +21,7 @@ export function plan(score,tempo=1,continuous=false){
   for(const n of score.notes){
     const midi=n.midi,velocity=clamp(Math.round(n.velocity),1,127)
     const time=n.time/tempo,end=time+n.duration/tempo
-    let p=strike(midi,velocity),from=0
+    let p=approach(velocity),from=0
     const old=last.get(midi)
     if(old && time-p.delay<old.end+.074){
       if(time<old.time+.014){
@@ -16,7 +29,7 @@ export function plan(score,tempo=1,continuous=false){
         continue
       }
       old.end=Math.min(old.end,Math.max(old.time+.006,time-p.delay-resetTime))
-      const repeat=planRepeat(midi,velocity,time,old)
+      const repeat=repeatApproach(midi,velocity,time,old)
       if(repeat){p=repeat;from=p.initialKey}
       // Imported performances can demand impossible same-key repetitions.
       // In that case preserve the sounding event, and flag the approximation.

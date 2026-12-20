@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {axle,lean,centre,mapHeight,facePoint,faceDepth,backDepth} from './piano/fallboard-plan.mjs'
 import {lidParts} from './lid-poses.mjs'
+import {byNote,keyMargin} from './damage.mjs'
 import {pitch,pinY,pinZ,lift} from './piano/lid-plan.mjs'
 
 // Each camera has the handedness of the reflection in its own plane.
@@ -51,7 +52,7 @@ function plane(normal,point,width,height,corner,renderer,samples=0){
   const target=new T.WebGLRenderTarget(width,height,{
     type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,
     minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,generateMipmaps:true,
-    anisotropy:4,samples:Math.min(samples,renderer.capabilities?.maxSamples??0)
+    anisotropy:4,resolveDepthBuffer:false,samples:Math.min(samples,renderer.capabilities?.maxSamples??0)
   })
   const corners=[[0,0],[0,1],[1,1],[1,0]].map(q=>new T.Vector4(...corner(...q),1))
   const camera=new T.PerspectiveCamera()
@@ -130,10 +131,35 @@ export function optics(renderer,scene,objects,uniforms,solids=[],clipped){
   // continuing string vibrations alone do not change its reflection.
   const reflectedKeys=new Float32Array(88),boardPose=new T.Matrix4()
   const pedals=new T.Vector3(),reflectedPedals=new T.Vector3()
-  function sameKeys(){
+  const keyBox=new T.Box3(),bounds=new T.Box3(),keyViewMatrix=new T.Matrix4()
+  let keyBoxes
+  function reuseKeyboard(){
     if(!boardPose.equals(objects.board.matrixWorld))return false
-    for(let i=0;i<88;i++)if(reflectedKeys[i]!==uniforms.notes.value[i*4])return false
-    return true
+    // The reflection target persists between frames. When only key
+    // travel changes, redraw the union of the projected key envelopes
+    // with the same MSAA and mip filters as the full fallboard.
+    const {camera,target}=board
+    keyViewMatrix.multiplyMatrices(camera.matrixWorldInverse,objects.keys.matrixWorld)
+    bounds.makeEmpty()
+    let changed=false
+    for(let i=0;i<88;i++)if(reflectedKeys[i]!==uniforms.notes.value[i*4]){
+      changed=true
+      keyBoxes??=byNote(objects.keys.geometry,keyMargin)
+      keyBox.copy(keyBoxes[i]).applyMatrix4(keyViewMatrix)
+      if(keyBox.min.z>=-camera.near)continue
+      if(keyBox.max.z>=0)return false
+      bounds.union(keyBox.applyMatrix4(camera.projectionMatrix))
+    }
+    if(!changed)return true
+    const x=target.width*.5,y=target.height*.5
+    const left=Math.max(0,Math.floor(x*(1+bounds.min.x))-2)
+    const right=Math.min(target.width,Math.ceil(x*(1+bounds.max.x))+2)
+    const bottom=Math.max(0,Math.floor(y*(1+bounds.min.y))-2)
+    const top=Math.min(target.height,Math.ceil(y*(1+bounds.max.y))+2)
+    if(left>=right||bottom>=top)return true
+    target.scissor.set(left,bottom,right-left,top-bottom)
+    target.scissorTest=true
+    return false
   }
   function invalidate(){rim.view=stage.view=board.view=null}
   renderer.domElement?.addEventListener?.('webglcontextrestored',invalidate)
@@ -157,7 +183,7 @@ export function optics(renderer,scene,objects,uniforms,solids=[],clipped){
       const levers=plane===stage?pedals:reflectedPedals
       if(cache&&plane.view?.equals(pv)){
         if(plane===rim||levers.equals(uniforms.levers.value)&&plane.lift===uniforms.trayLift.value&&
-          plane.travel===uniforms.shiftTravel.value&&(plane!==board||sameKeys()))return target.texture
+          plane.travel===uniforms.shiftTravel.value&&(plane!==board||reuseKeyboard()))return target.texture
       }
       plane.view=null
       const hidden=[]
@@ -191,7 +217,7 @@ export function optics(renderer,scene,objects,uniforms,solids=[],clipped){
           }
         }
         return target.texture
-      }finally{for(const o of hidden)o.visible=true}
+      }finally{target.scissorTest=false;for(const o of hidden)o.visible=true}
     }
     try{
       reflection.value=keyboard.value=upper.value=floorLight.value=null
@@ -220,10 +246,15 @@ export function optics(renderer,scene,objects,uniforms,solids=[],clipped){
       else renderer.render(scene,camera)
     }finally{busy=false}
   }
+  function release(){
+    invalidate()
+    reflection.value=keyboard.value=upper.value=floorLight.value=null
+    for(const p of [leaf,board,rim,stage])p.target.dispose()
+  }
   function dispose(){
     renderer.domElement?.removeEventListener?.('webglcontextrestored',invalidate)
-    for(const p of [leaf,board,rim,stage])p.target.dispose()
+    release()
     scene.onBeforeRender=()=>{}
   }
-  return {dispose,invalidate,drawCached}
+  return {dispose,release,invalidate,drawCached}
 }

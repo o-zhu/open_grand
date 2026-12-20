@@ -1,4 +1,5 @@
 import {Engine} from './engine.mjs'
+import {preparedEngine} from './transport.mjs'
 import {wav,waveHeader,pcm16,stereoPeak,normalGain} from './wave.mjs'
 
 const rate=48000
@@ -10,11 +11,10 @@ function frames(duration){
 
 // Keep one instrument and one clock across the whole score. The same
 // rendering loop feeds the local tools and the browser's WAV worker.
-function render({module,scale,lune,events,value,profile,offset=0,held={}},n,write){
-  const engine=new Engine(module,scale,rate,profile,lune)
+function render(engine,{lune,events,value,offset=0,held={}},n,write){
   engine.apply(value)
   // Keep floating-point headroom until we know the peak of both channels.
-  engine.synth.d.unbounded(1)
+  engine.synth.d?.unbounded(1)
   if(lune)engine.lune.guard=false
   // Sostenuto catches notes already held, so it follows only the score
   // during a fresh export. Manual soft and sustain settings carry over.
@@ -35,7 +35,8 @@ function render({module,scale,lune,events,value,profile,offset=0,held={}},n,writ
 export function offline(data,progress=()=>{}){
   const n=frames(data.duration)
   const left=new Float32Array(n),right=new Float32Array(n)
-  render(data,n,(l,r,first)=>{
+  const engine=new Engine(data.module,data.scale,rate,data.profile,data.lune)
+  render(engine,data,n,(l,r,first)=>{
     left.set(l,first);right.set(r,first)
     if(!(first%(5*rate)))progress(first/n)
   })
@@ -54,7 +55,7 @@ export async function physicalWave(data,progress=()=>{},encoder){
   const keepFloats=globalThis.location?.href.startsWith('blob:null/')&&
     agent.includes('AppleWebKit/')&&!/Chrom(e|ium)\//.test(agent)
   let peak=0
-  render(data,n,(left,right,first)=>{
+  render(preparedEngine(data,rate),data,n,(left,right,first)=>{
     peak=Math.max(peak,stereoPeak(left,right))
     if(keepFloats){
       const pair=new Float32Array(left.length+right.length)

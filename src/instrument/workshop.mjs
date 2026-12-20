@@ -25,7 +25,7 @@ function crown(i){
   return [xx,y+(v-y)*t+.053,z+(w-z)*t];
 }
 
-export const diagrams=new Set(['exploded','pedalpath','backaction']);
+export {diagrams} from '../views.mjs';
 
 export function landmarks(dampers,uniforms){
   const [xWire,zWire]=wire(dampers.geometry,57),[xb,zb]=post(39);

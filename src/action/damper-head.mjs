@@ -1,6 +1,7 @@
 import * as T from 'three'
-import { dampers } from '../instrument/piano/dampers.mjs'
+import { damperAt } from '../instrument/piano/dampers.mjs'
 import { course,damperPatches } from '../instrument/piano/scale.mjs'
+import { lastDamped } from './action.mjs'
 import { H,shank } from './linkage.mjs'
 
 // The case bake uses procedural textures. Give the same surfaces a local
@@ -30,16 +31,14 @@ function grain(mesh,period) {
 // for the copper windings and the split-to-flat transition in the tenor.
 // The cutaway has its own wire, eye and lifting mechanism.
 export function damperHeads(stem,m) {
-  const source=new T.Group(),heads=new Map()
-  dampers(source)
+  const heads=new Map()
   const cheek=m.damperCheek=m.maple.clone()
   cheek.onBeforeCompile=m.maple.onBeforeCompile
   const satin=m.damperSatin=m.piano.clone()
   satin.onBeforeCompile=m.piano.onBeforeCompile
-  for(const row of source.children){
-    const midi=row.userData.damper
-    if(!midi)continue
+  function build(midi){
     const i=midi-21,c=course(i),patch=damperPatches(i,c)
+    const row=damperAt(new T.Group(),i)
     const [x,y,z]=c.end,dx=x-c.x,dz=z-c.z
     const travel=patch.behind*Math.hypot(dx,y-c.y,dz)
     const head=new T.Group()
@@ -71,6 +70,7 @@ export function damperHeads(stem,m) {
       current.removeFromParent()
       for(const part of current.children)part.geometry.dispose()
     }
+    if(midi<=lastDamped&&!heads.has(midi))build(midi)
     current=heads.get(midi)
     if(current)stem.add(current)
   }

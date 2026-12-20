@@ -1,4 +1,5 @@
 import upper from './upper.json' with {type:'json'}
+import {outputs} from './image.mjs'
 import {hall} from './hall.mjs'
 import {woundModes} from './winding.mjs'
 import {shiftMm} from '../action/shift.mjs'
@@ -666,6 +667,5 @@ export function prepare(d,scale,rate,fit={},color=0,refine=1) {
 export function makeDSP(module,scale,rate,fit={},color=0,refine=1){
   const d=new WebAssembly.Instance(module,{env:Math}).exports
   prepare(d,scale,rate,fit,color,refine)
-  const L=new Float32Array(d.memory.buffer,d.output(0),1024),R=new Float32Array(d.memory.buffer,d.output(1),1024)
-  return {d,L,R}
+  return outputs(d)
 }

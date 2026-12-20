@@ -1,3 +1,4 @@
+import {muteOutput} from './silent.mjs'
 // Exercise true audio-clock endings without waiting through entire pieces.
 import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright-core'
@@ -8,6 +9,7 @@ await once(site,'listening')
 const browser=process.argv.includes('--webkit')?await webkit.launch():await chromium.launch({channel:'chrome'})
 try{
   const p=await browser.newPage({viewport:{width:1440,height:900}})
+  await muteOutput(p)
   p.setDefaultTimeout(18000)
   const errors=[]
   p.on('request',r=>{if(new URL(r.url()).pathname.startsWith('/lune/'))errors.push(r.url())})

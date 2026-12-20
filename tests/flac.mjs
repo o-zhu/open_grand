@@ -1,3 +1,4 @@
+import {muteOutput} from './silent.mjs'
 // Decode each exported file independently using Web Audio. npm run build first.
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
@@ -14,6 +15,7 @@ const dir='private/qa/flac-'+(safari?'webkit':'chrome')+(portable?'-offline':'')
 mkdirSync(dir,{recursive:true})
 try{
   const p=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}})
+  await muteOutput(p)
   p.setDefaultTimeout(60000)
   if(portable)p.setDefaultNavigationTimeout(120000)
   const errors=[]

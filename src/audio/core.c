@@ -166,6 +166,14 @@ static int fadeLength,fadeLeft;
 static V fadeFrom,fadeTo,levels[MAXN];
 static float escapeGap,coastDistance,checkDistance,voice;
 EXPORT void voicing(float setting){voice=low(1.f,high(-1.f,setting));}
+// With Lune, only the action reaches the mixer from this module. Keep
+// the complete mechanical solve (including pressure-dependent mode
+// retirement, sympathetic sends and exchanges) in both builds.
+#ifdef MECHANISM_ONLY
+enum { studyAudio=0 };
+#else
+enum { studyAudio=1 };
+#endif
 static float toneLevel,caseLevel,mechanismLevel,ringLevel,duplexLevel;
 // Observation taps for the listening lab. No level changes the drivers
 // of another layer. With a linear master the five layers add up.
@@ -439,17 +447,21 @@ EXPORT void init(int rate){
     edgePole=1-exp(-2*PI*1890.0/rate);
     scatterPhase=exp(-2*PI*3550.0/rate);
     layers(1,1,1,1,1);voice=0;
+#ifndef MECHANISM_ONLY
     clear(airborne,sizeof(airborne));clear(field,sizeof(field));
+#endif
     clear(openL,sizeof(openL));clear(openR,sizeof(openR));clear(liftShape,sizeof(liftShape));
     clear(harpC,sizeof(harpC));clear(harpS,sizeof(harpS));clear(harpDrive,sizeof(harpDrive));
     exchangeStep=high(1,__builtin_floorf(rate/10000.f));exchangePhase=0;
     qJumpL=qJumpR=pJumpL=pJumpR=0;
     clear(links,sizeof(links));clear(unloaded,sizeof(unloaded));
     clear(note,sizeof(note));clear(board,sizeof(board));clear(harp,sizeof(harp));
+#ifndef MECHANISM_ONLY
     clear(history,sizeof(history));clear(early,sizeof(early));clear(lp,sizeof(lp));
     clear(diffusion,sizeof(diffusion));clear(light,sizeof(light));clear(roof,sizeof(roof));
     clear(&edge,sizeof(edge));clearWaves();
     clear(roomBass,sizeof(roomBass));clear(&audience,sizeof(audience));
+#endif
     clear(captured,sizeof(captured));clear(bodyModes,sizeof(bodyModes));
     clear(bodyDrive,sizeof(bodyDrive));tray=travelV=0;
     // A unit-area raised cosine spreads the return impulse over
@@ -459,8 +471,10 @@ EXPORT void init(int rate){
         returnPulse[i]=(1-cos(2*PI*(i+.5)/returnLength))/returnLength;
     frameIndex=0;frameDelay=(uint)low(510,.00225f*rate+.5f);
     clear(framePath,sizeof(framePath));
+#ifndef MECHANISM_ONLY
     clear(rayCount,sizeof(rayCount));clear(source,sizeof(source));
     clear(sky,sizeof(sky));clear(gallery,sizeof(gallery));
+#endif
     changing=1-exp(-1/(.040*rate));venue=venueTarget=0;fieldStarted=0;
     seed=59601;silentFrames=0;
     for(int i=0;i<6;i++)taps[i]=(int)(rate*scatter[i])|1;
@@ -1101,7 +1115,8 @@ static inline void strikeNote(int i,float speed,float command,float makeup){
             h->pressure.q*=scale;h->pressure.p*=scale;
         }
     }
-    a->retained=ringing;
+    // The retake correction changes only the observed microphone signal.
+    a->retained=studyAudio?ringing:0;
     a->energyRegister=0;
     a->initial=.5f*a->mass*a->speed*a->speed;
     a->mechanism=a->previous=a->force=0;
@@ -1400,6 +1415,14 @@ static inline void catchString(Note *a){
         }
     }
 }
+// The instrument omits the microphone-only correction on a repeat. This
+// lets the compiler inline the pickup into frame(). Preserve the original
+// rounding of its force on the sympathetic strings after inlining.
+#ifdef MECHANISM_ONLY
+#define PRESERVE_PRESSURE_ORDER _Pragma("clang fp reassociate(off)")
+#else
+#define PRESERVE_PRESSURE_ORDER
+#endif
 // Apply the same linear pickup to the wire and the temporary change
 // of projection, with independent state. Only the wire drives the harp.
 static inline Pair pickupPath(Note *a,int k,PickupState *state,Pair y,
@@ -1417,7 +1440,10 @@ static inline Pair pickupPath(Note *a,int k,PickupState *state,Pair y,
             V dq=u+keep*(r->platePole[j].c*z.q+r->platePole[j].s*z.p);
             V dp=v+keep*(r->platePole[j].c*z.p-r->platePole[j].s*z.q);
             state->plateMotion[j]=(Pair){dq,dp};
-            *force+=r->platePole[j].amp*dq+r->platePole[j].quad*dp;
+            {
+                PRESERVE_PRESSURE_ORDER
+                *force+=r->platePole[j].amp*dq+r->platePole[j].quad*dp;
+            }
             *direct+=r->platePole[j].side*dq+r->platePole[j].across*dp;
         }
     }
@@ -1451,7 +1477,10 @@ static inline Pair pickupPath(Note *a,int k,PickupState *state,Pair y,
     V dq=u+keep*(r->dC*b.q+r->dS*b.p);
     V dp=v+keep*(r->dC*b.p-r->dS*b.q);
     state->fast=(Pair){dq,dp};
-    *force+=r->residueQ*dq+r->residueP*dp;
+    {
+        PRESERVE_PRESSURE_ORDER
+        *force+=r->residueQ*dq+r->residueP*dp;
+    }
     *direct+=1.34f*(r->residueP*dq-r->residueQ*dp);
     if(k<2){
         b=state->slow;
@@ -1530,7 +1559,7 @@ static inline float frame(Note *a){
         // Undo the directional microphone rotation to observe the
         // coherent bridge component of each travelling wave.
         wave+=x*h->coherentQ+w*h->coherentP;
-        if(k<a->retained){
+        if(studyAudio&&k<a->retained){
             // Replace only the old wire's new projection. Keep the fresh
             // impulse, coherent shear and first acoustic pole unchanged.
             Retake *r=&a->retake[k];
@@ -1554,8 +1583,12 @@ static inline float frame(Note *a){
             direct+=(eq*h->directQ+ep*h->directP+side)*retained;
         }
         Pair y=h->pressure;
-        V real=h->poleC*y.q+h->poleS*y.p+x*h->aperture;
-        V imag=h->poleC*y.p-h->poleS*y.q+w*h->aperture;
+        V real,imag;
+        {
+            PRESERVE_PRESSURE_ORDER
+            real=h->poleC*y.q+h->poleS*y.p+x*h->aperture;
+            imag=h->poleC*y.p-h->poleS*y.q+w*h->aperture;
+        }
         h->pressure=(Pair){real,imag};
         if(k<a->pickups){
             Pair field=pickupPath(a,k,&a->pickup[k].state,y,real,imag,drive,shape,&force,&direct);
@@ -1570,12 +1603,24 @@ static inline float frame(Note *a){
     // separate instantaneous drive that otherwise counts it twice.
     float coherent=a->treble*a->treble;
     a->shear=(sum(shear)*(1-.965f*coherent)+sum(wave)*.965f*coherent)*a->outputGain;
-    a->retakePressure=sum(retake)*a->outputGain;
-    a->side=sum(direct)*a->outputGain;
+    if(studyAudio){
+        a->retakePressure=sum(retake)*a->outputGain;
+        a->side=sum(direct)*a->outputGain;
+    }
+#ifdef MECHANISM_ONLY
+    float x;
+    {
+        // Lane order of the pre-inlining mechanism build (Zig 0.14.1).
+        PRESERVE_PRESSURE_ORDER
+        x=force[1]+force[3]+force[2]+force[0];
+    }
+#else
     float x=sum(force);
+#endif
     if(a->axialModes)x+=.016f*axial(a);
     return x*a->outputGain;
 }
+#undef PRESERVE_PRESSURE_ORDER
 static inline float undamped(Note *a,float arrive,float friction,float *observed){
     V x={0},y={0};
     for(int k=0;k<a->ends;k++){
@@ -1641,7 +1686,7 @@ static __attribute__((noinline)) void relaxUpper(Note *a,int n){
 }
 static inline void renderNote(Note *a,int i,int n){
     const int open=openKey(i);
-    if(a->age==0&&n>0)launch(a,i);
+    if(studyAudio&&a->age==0&&n>0)launch(a,i);
     const float fixedImpact=bridgeImpact(a,actionGain);
     for(int first=0;first<n;first+=STEP){
         int last=first+STEP<n?first+STEP:n,count=last-first;
@@ -1686,7 +1731,7 @@ static inline void renderNote(Note *a,int i,int n){
             // dense modes of the ribbed plate. No load here after the
             // wave has passed. The steady force has its own projection.
             float incident=arrive+a->footprint*(a->load-arrive);
-            if(arrive!=0.f||incident>1.e-7f){
+            if(studyAudio&&(arrive!=0.f||incident>1.e-7f)){
                 float packet=dt*a->trim*impact*incident;
                 for(int j=0;j<UPPER;j++)field[t][j]+=send[i][j]*packet;
             }
@@ -1759,12 +1804,15 @@ static inline void renderNote(Note *a,int i,int n){
             bridge[t]+=a->trim*(x+body+ends);
             if(a->retained)ends+=(heard*tail-ends)*retakeWeight(a->age*dt);
             boardInput*=a->trim;
+#ifndef MECHANISM_ONLY
             // Add the observation only after the sympathetic send.
             x=(x+a->retakePressure*tail)*toneLevel+body*mechanismLevel+ends*duplexLevel;
             float p=a->trim*x;
             sourceField[t]+=p*locationWeight[i];
             concentrated[t]+=p;
+#endif
             for(int j=0;j<BOARDS/4;j++)work[t][j]+=project[i][j]*boardInput;
+#ifndef MECHANISM_ONLY
             left[t]+=a->trim*(x*a->panL+a->side*tail*toneLevel);
             right[t]+=a->trim*(x*a->panR-a->side*tail*toneLevel);
             // Taper at both ends, including a restrike in a resonating course.
@@ -1781,7 +1829,15 @@ static inline void renderNote(Note *a,int i,int n){
                 edgeDrive[t]+=w*p;
                 edgeSide[t]+=w*a->trim*a->side*tail*toneLevel;
             }
-
+#else
+            {
+                // Round after panning and before trim, as in the full mixer.
+                #pragma clang fp reassociate(off)
+                x=body*mechanismLevel;
+                left[t]+=a->trim*(x*a->panL);
+                right[t]+=a->trim*(x*a->panR);
+            }
+#endif
             a->age++;
         }
         // Hold the slow bridge and polarization terms during impact.
@@ -1876,8 +1932,10 @@ static inline void updateHarp(int n){
                     float t=.5f*open*e->angle;
                     e->sine=(2*t)/(1+t*t);
                     e->omc=-t*e->sine;
-                    e->qL=openL[k][j];e->qR=openR[k][j];
-                    e->pL=sum(e->u*e->plate->gainL);e->pR=sum(e->u*e->plate->gainR);
+                    if(studyAudio){
+                        e->qL=openL[k][j];e->qR=openR[k][j];
+                        e->pL=sum(e->u*e->plate->gainL);e->pR=sum(e->u*e->plate->gainR);
+                    }
                     connected[connections++]=e;
                 }
                 harpDrive[k][j]=0.f;
@@ -1909,10 +1967,16 @@ static inline void exchange(void){
         float v=sum(e->u*p);
         float dp=e->omc*v+e->sine*q;
         e->plate->p=p+e->u*dp;
-        *e->wire=q+(e->omc*q-e->sine*v);
-        float dq=*e->wire-q;
-        l+=dq*e->qL;r+=dq*e->qR;
-        a+=dp*e->pL;b+=dp*e->pR;
+        {
+            // Keep exchange rounding identical with and without the mic tap.
+            #pragma clang fp reassociate(off)
+            *e->wire=q+(e->omc*q-e->sine*v);
+        }
+        if(studyAudio){
+            float dq=*e->wire-q;
+            l+=dq*e->qL;r+=dq*e->qR;
+            a+=dp*e->pL;b+=dp*e->pR;
+        }
     }
     qJumpL=l;qJumpR=r;pJumpL=a;pJumpR=b;
 }
@@ -1928,8 +1992,11 @@ static inline void radiation(int t,float *l,float *r){
         Resonators *h=&harp[i];
         V p=h->p*h->c-h->q*h->s+harpDrive[i]*x;
         h->q=h->c*h->q+h->s*h->p;h->p=p;
-        a+=p*h->gainL+h->q*openL[i];b+=p*h->gainR+h->q*openR[i];
+        if(studyAudio){
+            a+=p*h->gainL+h->q*openL[i];b+=p*h->gainR+h->q*openR[i];
+        }
     }
+#ifndef MECHANISM_ONLY
     // The harp is observed immediately before the exchange, the plate
     // immediately after. Spread each signed projected increment over its
     // own exchange interval. The ramp has zero sum and leaves the actual
@@ -1937,10 +2004,12 @@ static inline void radiation(int t,float *l,float *r){
     float centre=.5f*(exchangeStep-1);
     float w=(centre-exchangePhase)/exchangeStep;
     float dl=w*qJumpL,dr=w*qJumpR;
+#endif
     if(++exchangePhase>=exchangeStep){
         exchangePhase=0;
         exchange();
     }
+#ifndef MECHANISM_ONLY
     for(int i=0;i<BOARDS/4;i++){
         Resonators *h=&board[i];
         a+=h->p*h->gainL+phaseL[i]*h->q;b+=h->p*h->gainR+phaseR[i]*h->q;
@@ -1968,6 +2037,7 @@ static inline void radiation(int t,float *l,float *r){
         upper+=s;
     }
     *l+=caseLevel*upper[1];*r+=caseLevel*upper[3];
+#endif
     a=b=(V){0};
     for(int j=0;j<FRAME;j++){
         Resonators *h=&bodyModes[j];
@@ -2097,14 +2167,15 @@ EXPORT void render(int n){
     workRecent=high(0.f,workSlow-workFast);
     silentFrames+=n;
     for(int i=0;i<88;i++)if(note[i].active){renderNote(&note[i],i,n);silentFrames=0;}
-    int ready=precomputeArrivals(n);
+    int ready=studyAudio?precomputeArrivals(n):0;
     for(int t=0;t<n;t++){
         float l=left[t],r=right[t];
         if(fadeLeft){
             room=levels[t][0];actionGain=levels[t][1];master=levels[t][2];
         }
-        radiation(t,&l,&r);plateArrival(t,ready,&l,&r);
+        radiation(t,&l,&r);
 #ifndef MECHANISM_ONLY
+        plateArrival(t,ready,&l,&r);
         float directL=l,directR=r;
         space(t,&l,&r);
 #endif
@@ -2198,18 +2269,20 @@ EXPORT void reset(){
     workSlow=workFast=workRecent=0;
     if(fadeLeft)controls(fadeTo[0],fadeTo[1],fadeTo[2]);
     for(int i=0;i<88;i++)note[i].active=note[i].held=0;
+#ifndef MECHANISM_ONLY
     clear(history,sizeof(history));clear(early,sizeof(early));clear(lp,sizeof(lp));
     clear(diffusion,sizeof(diffusion));clear(light,sizeof(light));clear(roof,sizeof(roof));
     clear(&edge,sizeof(edge));clearWaves();
     clear(roomBass,sizeof(roomBass));clear(&audience,sizeof(audience));
-#ifndef MECHANISM_ONLY
     irReset();
-#endif
     clear(source,sizeof(source));clear(sky,sizeof(sky));clear(gallery,sizeof(gallery));
+#endif
     venue=venueTarget;seat=seatTarget;fieldStarted=0;
     exchangePhase=0;qJumpL=qJumpR=pJumpL=pJumpR=0;clear(unloaded,sizeof(unloaded));
     for(int i=0;i<BOARDS/4;i++)board[i].q=board[i].p=(V){0};
+#ifndef MECHANISM_ONLY
     clear(airborne,sizeof(airborne));
+#endif
     clear(framePath,sizeof(framePath));frameIndex=0;
     for(int i=0;i<FRAME;i++)bodyModes[i].q=bodyModes[i].p=(V){0};
     for(int i=0;i<SYMPATHETIC*22;i++)harp[i].q=harp[i].p=(V){0};

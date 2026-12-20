@@ -61,14 +61,35 @@ function unpack(bytes) {
   return score
 }
 
-export async function loadScore(fileOrId) {
+async function sourceFile(preset){
+  const response=await fetch('./score/'+preset.file)
+  if(!response.ok)throw Error('Could not load '+preset.title+'.')
+  return response.blob()
+}
+function notationSource(bytes){
+  if(bytes[0]!==80||bytes[1]!==75)return xmlDocument(bytes)
+  let data
+  try { data = unpack(bytes) }
+  catch { throw new Error('Could not unpack this MXL. Try an uncompressed MusicXML export.') }
+  return xmlDocument(data)
+}
+
+export async function loadScore(fileOrId, deferNotation=false) {
   const preset = typeof fileOrId === 'string' ? repertoire.find(item=>item.id === fileOrId) : null
+  const edition = editions[preset?.performanceID]
+  // These four editions already contain the exact performance and cues.
+  // On the player, wait for Score before opening the engraving source.
+  if(deferNotation && edition){
+    return {...preset,...performanceTrack(edition),loadXML:async()=>{
+      const file=await sourceFile(preset)
+      if(!file.size||file.size>maxSize)throw Error('Invalid score size.')
+      return notationSource(new Uint8Array(await file.arrayBuffer()))
+    }}
+  }
   let file = fileOrId
   if (typeof file === 'string') {
     if (!preset) throw new Error('Unknown score.')
-    const response = await fetch('./score/' + preset.file)
-    if (!response.ok) throw new Error('Could not load ' + preset.title + '.')
-    file = await response.blob()
+    file = await sourceFile(preset)
   }
   if (!file?.size || file.size > maxSize) throw new Error('Choose a MusicXML or MIDI file up to 16 MB.')
   const bytes = new Uint8Array(await file.arrayBuffer())
@@ -77,28 +98,26 @@ export async function loadScore(fileOrId) {
   if (bytes[0] === 77 && bytes[1] === 84 && bytes[2] === 104 && bytes[3] === 100) {
     score = { ...readMidi(bytes, fallback), ...preset }
   } else {
-    let data = bytes
-    if (bytes[0] === 80 && bytes[1] === 75) {
-      try { data = unpack(bytes) }
-      catch { throw new Error('Could not unpack this MXL. Try an uncompressed MusicXML export.') }
+    const xml = notationSource(bytes)
+    if(edition)score = {...preset,xml,...performanceTrack(edition)}
+    else {
+      const music = readXml(xml)
+      score = { title:music.title || fallback, composer:music.composer || 'MusicXML', ...preset, xml, ...perform(music, preset?.id) }
     }
-    const xml = xmlDocument(data)
-    const music = readXml(xml)
-    const edition = editions[preset?.performanceID]
-    const track = edition ? performanceTrack(edition) : perform(music, preset?.id)
-    score = { title:music.title || fallback, composer:music.composer || 'MusicXML', ...preset, xml, ...track }
   }
   if (!score.notes.length) throw new Error('No playable piano notes found between A0 and C8.')
   if (!Number.isFinite(score.duration) || score.duration > 14400) throw new Error('Please choose a piece under four hours.')
   return score
 }
 
-export async function mountScore(element, score, onSeek = ()=>{}) {
-  if (score.xml && score.xml.getElementsByTagName('note').length <= 7000) {
+export async function mountScore(element, score, onSeek = ()=>{}, current = ()=>true) {
+  if (score.loadXML || score.xml && score.xml.getElementsByTagName('note').length <= 7000) {
     try {
-      const { mountNotation } = await import('./notation.mjs')
-      return await mountNotation(element, score, onSeek)
+      const [{mountNotation},xml]=await Promise.all([import('./notation.mjs'),score.xml??score.loadXML()])
+      if(!current())return null
+      return await mountNotation(element, {...score,xml}, onSeek)
     } catch (err) {
+      if(!current())return null
       console.warn('Using piano roll for this engraving.', err)
     }
   }

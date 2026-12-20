@@ -1,3 +1,4 @@
+import {muteOutput} from './silent.mjs'
 // Exercise the actual browser solver for all registers, including its MIDI pressure curve.
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
@@ -23,6 +24,7 @@ await once(site,'listening')
 const browser=process.argv.includes('--webkit')?await webkit.launch():await chromium.launch({channel:'chrome'})
 try{
   const p=await browser.newPage()
+  await muteOutput(p)
   await p.route('**/test.html',r=>r.fulfill({contentType:'text/html',body:'<title>Piano</title>'}))
   await p.goto('http://127.0.0.1:'+site.address().port+'/test.html')
   await p.addScriptTag({content:bundle.outputFiles[0].text})

@@ -1,3 +1,4 @@
+import {muteOutput} from './silent.mjs'
 // Run after npm run build. Simulate MIDI at the Web MIDI boundary, never
 // request permission for a real keyboard or send data to computer MIDI ports.
 import assert from 'node:assert/strict'
@@ -11,6 +12,7 @@ await once(site,'listening')
 const browser=await chromium.launch({channel:'chrome',args:['--mute-audio']})
 try{
   const p=await browser.newPage({viewport:{width:1440,height:900}})
+  await muteOutput(p)
   p.setDefaultTimeout(15000)
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
@@ -24,10 +26,10 @@ try{
     navigator.requestMIDIAccess=async()=>access
     window.send=([port,...bytes])=>inputs.get(port).onmidimessage({data:new Uint8Array(bytes)})
     window.detach=id=>{inputs.delete(id);access.onstatechange()}
-    // Tap the final signal (muted at the browser, downstream of this meter).
+    // Tap the final signal immediately before the test-only output mute.
     const connect=AudioNode.prototype.connect
     AudioNode.prototype.connect=function(dest,...rest){
-      if(dest instanceof AudioDestinationNode){
+      if(dest===this.context.destination){
         const meter=window.meter??=this.context.createAnalyser()
         meter.fftSize=4096
         connect.call(this,meter)

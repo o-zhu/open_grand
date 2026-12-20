@@ -1,3 +1,4 @@
+import {muteOutput} from './silent.mjs'
 // Exercise a prebuilt site. Serve only the existing dist on loopback.
 import assert from 'node:assert/strict'
 import {access,mkdir} from 'node:fs/promises'
@@ -20,6 +21,7 @@ const issues=[]
 let checked=0
 try{
   const page=await browser.newPage({viewport:{width:1366,height:850}})
+  await muteOutput(page)
   page.setDefaultTimeout(12000)
   page.on('pageerror',e=>issues.push(e.message))
   page.on('console',m=>{if(m.type()==='error')issues.push(m.text())})
@@ -261,6 +263,7 @@ try{
   await page.close()
 
   const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+  await muteOutput(phone)
   phone.on('pageerror',e=>issues.push(e.message))
   phone.setDefaultTimeout(12000)
   await phone.goto(origin)

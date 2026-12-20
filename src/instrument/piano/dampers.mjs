@@ -65,6 +65,7 @@ function head(g,patch,foot,half,centres) {
   box.setIndex(idx);
   box.addGroup(0,caps,0);box.addGroup(caps,idx.length-caps,1);
   part(g,box,[finish,cheek]).name='Damper head';
+  if(!centres)return;
   // Only the head follows the rise of the course. The lifter goes
   // through a vertical bore even on the inclined wound strings.
   // Put the wound bass eyes on the low side of the unisons. Their
@@ -233,33 +234,38 @@ function guideRail(g,centres){
   }
 }
 
+// The Action view needs one profiled head and its two pads. Only the
+// complete rank needs the wire, posts and accumulated guide centres.
+export function damperAt(parent,i,centres){
+  const c=course(i),{x,y,z,bass,end:[a,b,d]}=c;
+  const patch=damperPatches(i,c),{high,size,offset}=patch;
+  const t=c.at+patch.behind,xx=lerp(x,a,t),zz=lerp(z,d,t);
+  const yaw=Math.atan2(d-z,a-x),drop=Math.atan2(b-y,Math.hypot(d-z,a-x));
+  const L=Math.hypot(d-z,a-x,b-y),k=(d-z)/L;
+  const damper=group(parent,xx,lerp(y,b,t),zz);
+  damper.rotation.set(0,-yaw,drop,'YXZ');
+  damper.userData.damper=i+21;
+  const spacing=lerp(c.pitch,c.spread,t);
+  const positions=u=>Array.from({length:c.count},(_,j)=>{
+    const off=j-(c.count-1)*.5;
+    const delta=(c.spread-c.pitch)*off;
+    const travel=(u-off*spacing*k)/(L+delta*k);
+    return (off*spacing+delta*travel)*Math.cos(yaw);
+  });
+  const half=i<20?.00539:.00524;
+  const H=(bass?.01231:.01146)-.00097*high;
+  damper.updateMatrix();
+  head(damper,patch,H,half,centres);
+  for(const s of [-1,1]){
+    const mode=i<8?'single':i<13?'double':i<20||(i<44&&s<0)?'split':'flat';
+    const center=s*offset;
+    pad(damper,center,size,mode,positions,c.wound||c.radius,half-.00019,H);
+  }
+  return damper;
+}
+
 export function dampers(parent){
   const centres=[];
-  for(let i=0;i<71;i++){
-    const c=course(i),{x,y,z,bass,end:[a,b,d]}=c;
-    const patch=damperPatches(i,c),{high,size,offset}=patch;
-    const t=c.at+patch.behind,xx=lerp(x,a,t),zz=lerp(z,d,t);
-    const yaw=Math.atan2(d-z,a-x),drop=Math.atan2(b-y,Math.hypot(d-z,a-x));
-    const L=Math.hypot(d-z,a-x,b-y),k=(d-z)/L;
-    const damper=group(parent,xx,lerp(y,b,t),zz);
-    damper.rotation.set(0,-yaw,drop,'YXZ');
-    damper.userData.damper=i+21;
-    const spacing=lerp(c.pitch,c.spread,t);
-    const positions=u=>Array.from({length:c.count},(_,j)=>{
-      const off=j-(c.count-1)*.5;
-      const delta=(c.spread-c.pitch)*off;
-      const travel=(u-off*spacing*k)/(L+delta*k);
-      return (off*spacing+delta*travel)*Math.cos(yaw);
-    });
-    const half=i<20?.00539:.00524;
-    const H=(bass?.01231:.01146)-.00097*high;
-    damper.updateMatrix();
-    head(damper,patch,H,half,centres);
-    for(const s of [-1,1]){
-      const mode=i<8?'single':i<13?'double':i<20||(i<44&&s<0)?'split':'flat';
-      const center=s*offset;
-      pad(damper,center,size,mode,positions,c.wound||c.radius,half-.00019,H);
-    }
-  }
+  for(let i=0;i<71;i++)damperAt(parent,i,centres);
   guideRail(parent,centres);
 }

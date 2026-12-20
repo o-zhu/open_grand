@@ -1,22 +1,11 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {createInstrument,openView} from './instrument/scene.mjs'
-import {diagrams} from './instrument/workshop.mjs'
+import {diagrams,viewGroups} from './views.mjs'
+export {actionViews,pianoViews,viewGroups} from './views.mjs'
 import {annotations} from './annotations.mjs'
-import {createAction} from './action/scene.mjs'
-export const viewGroups={
-  Exterior:{grand:'Grand view',underside:'Underside',keys:'Keyboard',pedals:'Pedals',casters:'Casters'},
-  Interior:{plate:'Iron plate',pins:'Tuning pins',strings:'Strings'},
-  Mechanism:{regulation:'Full action',hammers:'Hammer line',trapwork:'Trapwork',pedalpath:'Pedal linkage',backaction:'Damper levers'},
-  Construction:{exploded:'Exploded view',keybed:'Keybed',panel:'Soundboard face',ribs:'Soundboard ribs',bracing:'Braces'}
-}
-// Keep previously shared study links usable without crowding the picker.
-export const pianoViews=Object.assign({
-  lacquer:'Polished ebony',fallboard:'Fallboard',casting:'Plate detail',tailwindow:'Tail window',
-  bassweb:'Bass corner',dampers:'Dampers',checks:'Backchecks',treblebell:'Treble bell'
-},...Object.values(viewGroups))
+import {createAction,samePose} from './action/scene.mjs'
 const sections=new Set([...Object.keys(viewGroups.Mechanism),...Object.keys(viewGroups.Construction),'underside','pedals','casters','fallboard','checks','treblebell'])
-export const actionViews={side:'Action',whole:'Full key',escapement:'Escapement',hammer:'Hammer',contact:'Hammer contact',damper:'Damper'}
 const keyParts={
   side:['Balance pin','Capstan','Jack','Wippen','Knuckle','Hammer','Backcheck','Damper'],
   whole:['Key','Balance pin','Wippen','Hammer','Damper','Underlever'],
@@ -39,7 +28,7 @@ function landmarks(model,name,w,h){
   }
   return pts
 }
-export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{}){
+export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{},initial='piano'){
   const canvas=$('stage'),space=$('space'),poster=$('poster')
   const captions=annotations($('leaders'),canvas)
   // Both profiles use the browser's WebGL 2 implementation. The Windows
@@ -48,12 +37,16 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,stencil:true,powerPreference:'high-performance'})
   renderer.setClearColor(0,0);renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=1;renderer.outputColorSpace=T.SRGBColorSpace
-  const instrument=await createInstrument(renderer)
+  // The action is a separate small model. A direct link to it doesn't
+  // need the grand's geometry, light maps or retained render surfaces.
+  const study=initial==='action'
+  let instrument=study?null:await createInstrument(renderer),loading=null
   // Keep the quality choice for the lifetime of the stage. Coarse-pointer
   // devices and smaller CPUs keep the native multisampling and analytical
   // wire filter without the cost of another geometry pass.
   const passes=windows||matchMedia('(pointer: coarse)').matches||(navigator.hardwareConcurrency||4)<=4?1:2
-  let action,model=instrument,name='grand',tab='piano',orbit,active=false,dirty=true,labels=true
+  let action=study?createAction():null,model=action||instrument,name=study?'side':'grand'
+  let tab=initial,orbit,active=false,dirty=true,labels=true
   let w=0,h=0,benchHeight=0,focus=null,pointer=null,frame=0,lastLabel=0,lost=false,fade=0
   const ray=new T.Raycaster()
   const dirtyIt=()=>{
@@ -63,7 +56,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
   }
   function interrupt(){
     focus=null;fade=0
-    instrument.forget()
+    instrument?.forget()
   }
   function controls(){
     orbit?.dispose()
@@ -90,6 +83,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
     return Math.atan(Math.tan(preset.fov*Math.PI/360)*Math.max(h/(h-inset),min*h/w)*margin)*360/Math.PI
   }
   function fit(){
+    if(!model)return
     const preset=model.presets[name]
     if(w===0||h===0||!preset)return
     const c=model.camera
@@ -135,7 +129,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
   }
   function releaseAll(){for(const id of fingers.keys())releaseFinger(id)}
   const atLid=p=>p==='grand'||p==='lacquer'
-  let lid='full',desk=true
+  let lid='full',desk=true,glint=true,cover=0
   function dissolve(){
     const start=performance.now()
     fade=1
@@ -146,6 +140,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
   }
   function setLid(position,animate=true){
     if(position===lid)return
+    if(!instrument){lid=position;return}
     const cross=animate&&frame&&!lost&&atLid(name)&&!noMotion.matches
     if(cross)instrument.still(passes,fade)
     instrument.setLid(position)
@@ -155,6 +150,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
   }
   function setDesk(on,animate=true){
     if(on===desk)return
+    if(!instrument){desk=on;return}
     const cross=animate&&frame&&!lost&&model===instrument&&!openView(name)&&!noMotion.matches
     if(cross)instrument.still(passes,fade)
     desk=on
@@ -163,12 +159,14 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
     dirtyIt()
   }
   function setFallboard(closure){
-    if(model!==instrument)return
+    cover=closure
+    if(!instrument||model!==instrument)return
     instrument.setFallboard(closure)
     dirtyIt()
   }
   function preset(to,animate=true){
     releaseAll()
+    if(!model){space.dataset.pose=name=to;return}
     if(!model.presets[to])return
     const c=model.camera,p=model.presets[to]
     const motion=animate&&!lost&&!noMotion.matches&&model===instrument&&to!==name
@@ -207,13 +205,39 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
     }
     orbit.update();dirtyIt()
   }
+  function needGrand(){
+    if(loading)return
+    loading=createInstrument(renderer).then(grand=>{
+      instrument=grand
+      grand.setLid(lid);grand.setDesk(desk);grand.setHighlight(glint)
+      grand.setFallboard(cover)
+      // Users may have returned to the action or selected a different
+      // camera during the load. Only show the current choice.
+      if(tab==='piano'||tab==='score'){select(tab,name);requestDraw()}
+    }).catch(error=>{
+      loading=null
+      if(!model)document.body.dataset.scene='fallback'
+      onError(error)
+    })
+  }
   function select(view,pose){
     releaseAll()
     active=false;interrupt();pointer=null
     tab=view
-    if(tab==='board')return
-    if(tab==='action')action??=createAction()
+    if(tab==='board'){releaseCaches();return}
+    if(tab==='action'){
+      releaseCaches()
+      action??=createAction()
+    }
     model=tab==='action'?action:instrument
+    if(!model){
+      orbit?.dispose();orbit=null;captions.clear()
+      space.dataset.pose=name=pose
+      frame=0;canvas.style.visibility='hidden'
+      document.body.dataset.scene='loading'
+      needGrand()
+      return
+    }
     if(!orbit||orbit.object!==model.camera)controls()
     captions.clear()
     name=pose;size();preset(pose,false)
@@ -222,14 +246,22 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
   // timeout probes completion without waiting for the GPU. Drop the
   // obsolete pose if busy and retry from the audio clock next refresh.
   const gl=renderer.getContext(),pending=[]
+  function releaseCaches(){
+    if(lost)return
+    for(const sync of pending)gl.deleteSync(sync)
+    pending.length=0
+    instrument?.releaseCaches()
+    dirty=true
+  }
   function busy(fast){
     if(fast&&pending.length<2)return false
     if(fast&&gl.clientWaitSync(pending[0],0,0)===gl.TIMEOUT_EXPIRED)return true
     while(pending.length>(fast?1:0))gl.deleteSync(pending.shift())
     return false
   }
+  let previousPose
   function update(notes,pedal,time,selected,force,aux){
-    if(lost||tab==='board'||!w||!h)return
+    if(lost||!model||tab==='board'||!w||!h)return
     const t=performance.now()
     if(!dirty&&!force&&!focus)return
     const throttle=windows||aux.fastDisplay
@@ -239,16 +271,25 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
     // damping). Recomputing a stationary orbit every frame can drift by
     // a few ulps, defeating exact camera-matrix comparisons.
     if(focus){focus(t);orbit.update();if(!focus)dirty=true}
-    if(model===action)model.update(selected.midi,{soft:aux.soft,concert:aux.concert,...selected})
-    else model.update(notes,pedal,time,aux)
-    model.prepareCamera?.()
-    if(model===instrument)instrument.draw(passes,fade)
-    else renderer.render(model.scene,model.camera)
-    if(throttle){
+    let paint=true
+    if(model===action){
+      const pose={soft:aux.soft,concert:aux.concert,...selected}
+      paint=dirty||!samePose(previousPose,pose)
+      if(paint){
+        model.update(pose.midi,pose)
+        renderer.render(model.scene,model.camera)
+        previousPose=pose
+      }
+    }else{
+      model.update(notes,pedal,time,aux)
+      model.prepareCamera()
+      instrument.draw(passes,fade)
+    }
+    if(throttle&&paint){
       const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
       if(sync)pending.push(sync)
     }
-    if(!frame++){poster.style.opacity='0';document.body.dataset.scene='ready'}
+    if(!frame++){canvas.style.visibility='';poster.style.opacity='0';document.body.dataset.scene='ready'}
     if(labels&&(model===action||diagrams.has(name))&&(dirty||t-lastLabel>40)){
       captions.show(name,landmarks(model,name,w,h),w,h,active||!!focus);lastLabel=t
     }
@@ -256,7 +297,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
     else if(model===action)$('leaders').style.opacity=1
     dirty=false
   }
-  controls();size();preset('grand',false)
+  controls();size();preset(name,false)
   const observer=new ResizeObserver(size)
   observer.observe(canvas);observer.observe($('workshop'))
   document.fonts.ready.then(()=>{captions.invalidate();dirtyIt()})
@@ -277,7 +318,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
   // On the keyboard the key descends at touch-down. A pointer that starts
   // outside the keys still belongs to the orbit and zoom controls.
   canvas.addEventListener('pointerdown',e=>{
-    if(e.button||name!=='keys'||model!==instrument||!gesture)return
+    if(e.button||!model||name!=='keys'||model!==instrument||!gesture)return
     const midi=pick(e)
     if(!(midi>=21&&midi<=108))return
     e.stopImmediatePropagation();pointer=null;interrupt()
@@ -308,7 +349,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
   })
   canvas.addEventListener('pointercancel',()=>{pointer=null})
   canvas.addEventListener('pointerup',e=>{
-    if(!pointer)return
+    if(!pointer||!model)return
     pointer=null
     if(model===action){onPlay(null);return}
     if(onPedal&&(name==='pedals'||name==='pedalpath')){
@@ -318,7 +359,7 @@ export async function makeStage(onPlay,onError,gesture,onPedal,requestDraw=()=>{
     const midi=pick(e)
     if(midi>=21&&midi<=108)onPlay(midi)
   })
-  return {select,preset,setLid,setDesk,setFallboard,update,refresh:dirtyIt,
-    pending:()=>!lost&&tab!=='board'&&w>0&&h>0&&(dirty||!!focus),
-    setLights:v=>{instrument.setHighlight(v);dirtyIt()},labels:v=>{labels=v;captions.clear();dirtyIt()}}
+  return {select,preset,setLid,setDesk,setFallboard,update,releaseCaches,refresh:dirtyIt,
+    pending:()=>!!model&&!lost&&tab!=='board'&&w>0&&h>0&&(dirty||!!focus),
+    setLights:v=>{glint=v;instrument?.setHighlight(v);dirtyIt()},labels:v=>{labels=v;captions.clear();dirtyIt()}}
 }

@@ -24,7 +24,9 @@ async function test(){
   const parts={'./mechanism.wasm':bytes,'./lune.wasm':readFileSync('src/audio/lune.wasm'),
     './lune.bin':readFileSync('src/audio/lune.bin')}
   const lune={code:new WebAssembly.Module(parts['./lune.wasm']),parameters:parts['./lune.bin'],blows}
-  let context,processor,level
+  let context,processor,level,onPrepared
+  const seeks=[]
+  Object.defineProperty(globalThis,'navigator',{value:{hardwareConcurrency:8},configurable:true})
   globalThis.document={body:{dataset}}
   globalThis.fetch=async path=>{
     reads.push(path)
@@ -35,7 +37,14 @@ async function test(){
     constructor(path){
       assert.equal(path,'./export.js')
       super(new URL(import.meta.url))
-      this.on('message',data=>this.onmessage({data}))
+      this.on('message',data=>{
+        this.onmessage({data})
+        if(data.luneMemory)onPrepared?.()
+      })
+    }
+    postMessage(data,...rest){
+      if(data.seek)seeks.push(data.start)
+      super.postMessage(data,...rest)
     }
   }
   globalThis.AudioContext=class{
@@ -79,6 +88,17 @@ async function test(){
     return l
   }
   await audio.go(stock,0,held)
+  // Some outputs report the right latency, then momentarily lose both
+  // the delay and the timestamp before the first note reaches the device.
+  context.outputLatency=.168
+  context.getOutputTimestamp=()=>({contextTime:0,performanceTime:12})
+  const pickup=audio.motionTime(0)
+  context.outputLatency=0
+  context.getOutputTimestamp=()=>({contextTime:0,performanceTime:0})
+  assert.equal(audio.motionTime(0),pickup)
+  assert.equal(audio.position(),0)
+  delete context.outputLatency
+  delete context.getOutputTimestamp
   ref.apply(value)
   ref.scheduleFrom(stock.events,0,null,held)
   tick(true)
@@ -103,6 +123,35 @@ async function test(){
   ref.scheduleFrom(imported.events,start,prepareSeek(seek),held)
   ref.apply(value)
   tick(true)
+  // The pause optimization can consume exactly one prepared state. Keep
+  // the same samples as a fresh seek and ignore work for an obsolete cue.
+  async function cue(){
+    audio.stop()
+    await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('No pause state')),5000)
+      onPrepared=()=>{clearTimeout(timer);onPrepared=null;resolve()}
+      audio.cueResume(imported,start,held)
+    })
+    return seeks.length
+  }
+  const before=await cue()
+  await audio.go(imported,start,held)
+  assert.equal(seeks.length,before)
+  assert.equal(dataset.seekMode,'prepared')
+  ref.clear()
+  ref.scheduleFrom(imported.events,start,prepareSeek(seek),held)
+  ref.apply(value)
+  tick(true)
+  for(const change of ['position','song','pedals','setting','visibility','live','watch']){
+    const count=await cue()
+    if(change==='setting'){audio.adjust({voice:.4});audio.adjust({voice:0})}
+    if(change==='visibility'){audio.showVisuals(false);audio.showVisuals(true)}
+    if(change==='live')audio.live(gesture)
+    if(change==='watch'){audio.watchBoard(false);audio.watchBoard(true)}
+    await audio.go(change==='song'?stock:imported,change==='position'?.19:start,change==='pedals'?{...held,66:1}:held)
+    assert.equal(seeks.length,count+1,change)
+    assert.equal(dataset.seekMode,'prepared')
+  }
   const pending=audio.go(imported,.18,held)
   audio.live(gesture)
   await pending

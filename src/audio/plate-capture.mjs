@@ -1,5 +1,6 @@
 // A one-way copy of the plate's signed state. The renderer never waits
 // for a free packet. If the page falls behind, send only fresh history.
+export const packetRows=48
 export class PlateCapture {
   constructor(dsp,rate,send,slots=5){
     this.d=dsp
@@ -38,7 +39,7 @@ export class PlateCapture {
     this.lastEnd=end
     const rows=Math.floor(clock/this.step)
     if(rows<this.cursor)this.cursor=0
-    if(!this.pool.length||rows===this.cursor||(!flush&&rows-this.cursor<48))return
+    if(!this.pool.length||rows===this.cursor||(!flush&&rows-this.cursor<packetRows))return
     const count=Math.min(this.length,rows-this.cursor)
     const off=(rows-count)%this.length*this.modes
     const samples=this.pool.pop(),size=count*this.modes

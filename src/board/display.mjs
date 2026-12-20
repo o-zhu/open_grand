@@ -8,13 +8,16 @@ const styles=`
   display:block; width:100%; height:100%; min-height:0; overflow:auto;
   container:plate / size; font:400 15px/1.42 var(--sans, sans-serif);
   color:var(--cream); font-variant-numeric:tabular-nums; color-scheme:dark;
+  /* The light follows the centre of the instrument. Only the contents
+     stop growing at the width limit, so the glow has no vertical seam. */
+  --spread:min(100%,1560px);
+  background:radial-gradient(ellipse at calc(50% - .16 * var(--spread)) 49%,#6e604426,transparent 63%);
 }
 * { box-sizing:border-box }
 .layout {
-  display:grid; margin:auto; width:100%; height:100%; max-width:1560px;
+  display:grid; margin:auto; width:var(--spread); height:100%;
   grid-template-columns:minmax(0,1fr) clamp(300px,28%,410px);
   gap:clamp(24px,5cqw,94px); padding:4cqh 5cqw; align-items:center;
-  background:radial-gradient(ellipse at 34% 49%,#6e604426,transparent 63%);
 }
 figure { position:relative; margin:0; height:100%; min-height:0 }
 canvas { width:100%; height:100%; display:block; font-family:inherit; touch-action:manipulation }
@@ -146,7 +149,7 @@ const excitation=Array.from({length:88},(_,key)=>{
   })
 })
 
-export function mountBoard(element, onAudition, requestDraw=()=>{}) {
+export function mountBoard(element, onAudition, requestDraw=()=>{}, onFollow=()=>{}) {
   const container=document.createElement('div')
   element.append(container)
   const root=container.attachShadow({mode:'open'})
@@ -189,16 +192,22 @@ export function mountBoard(element, onAudition, requestDraw=()=>{}) {
   const tracker=modeTracker(modes.length), distribution=get('#distribution')
   const caption=get('.title .label')
   let index=9, selected=60, hover, following=false, disposed=false, simulated=false, total=0
-  function drawDistribution() {
+  let distributionRatio,requested
+  function drawDistribution(resize=false) {
     if(distribution.hidden)return
     const portion=total>0 ? Math.round(100*tracker.averaged[index]/total) : 0
     const label=total>0?'Mode energy · '+portion+'%':'Mode energy · silent'
     if(caption.textContent!==label)caption.textContent=label
     const ratio=Math.min(2,devicePixelRatio||1)
-    const w=Math.round(distribution.clientWidth*ratio), h=Math.round(distribution.clientHeight*ratio)
-    if(distribution.width!==w || distribution.height!==h) {
-      distribution.width=w;distribution.height=h
+    // A tick can change the percentage in the caption. Don't force layout
+    // by reading CSS dimensions right after that write on every frame.
+    if(resize || ratio!==distributionRatio) {
+      distributionRatio=ratio
+      const w=Math.round(distribution.clientWidth*ratio),h=Math.round(distribution.clientHeight*ratio)
+      if(distribution.width!==w)distribution.width=w
+      if(distribution.height!==h)distribution.height=h
     }
+    const {width:w,height:h}=distribution
     const ctx=distribution.getContext('2d'), step=w/modes.length
     ctx.clearRect(0,0,w,h)
     const peak=Math.max(...tracker.averaged)
@@ -217,7 +226,7 @@ export function mountBoard(element, onAudition, requestDraw=()=>{}) {
     follow.setAttribute('aria-pressed',following)
     distribution.hidden=!(following && simulated)
     if(distribution.hidden)caption.textContent='Soundboard mode'
-    else drawDistribution()
+    else drawDistribution(true)
     get('.explain').textContent=!following
       ?'Gold and blue regions move in opposite directions. Pale lines mark nodes that stay still.'
       :simulated
@@ -232,14 +241,28 @@ export function mountBoard(element, onAudition, requestDraw=()=>{}) {
     chart.setAttribute('aria-valuetext',note)
     plot.draw(index,midi,rings)
   }
+  function visibility(){
+    requested=undefined
+    plot.useWorker(following&&!document.hidden)
+  }
+  document.addEventListener('visibilitychange',visibility)
+  function followNotes(on){
+    if(on===following)return
+    following=on
+    visibility()
+    tracker.reset();total=0
+    // The fixed mode and bridge rings use the key poses alone. Only the
+    // energy tracker needs the second, audio-rate mechanical simulation.
+    onFollow(on)
+  }
   const change=value=>{
     index=(value+modes.length)%modes.length
-    following=false
+    followNotes(false)
     refresh()
   }
   dropdown.onchange=()=>change(Number(dropdown.value))
   for(const button of root.querySelectorAll('[data-shift]')) button.onclick=()=>change(index+Number(button.dataset.shift))
-  follow.onclick=()=>{following=!following; tracker.reset(); total=0; refresh(); requestDraw()}
+  follow.onclick=()=>{followNotes(!following);refresh();requestDraw()}
   const play=midi=>{
     selected=midi
     hover=undefined
@@ -273,7 +296,7 @@ export function mountBoard(element, onAudition, requestDraw=()=>{}) {
   }
   const resize=()=>{if(!disposed){plot.resize();refresh()}}
   const observer=new ResizeObserver(resize)
-  observer.observe(map); observer.observe(chart); resize()
+  observer.observe(map); observer.observe(chart); observer.observe(distribution); resize()
   document.fonts?.ready.then(resize)
   function update(notes,pedal,time,energy) {
     if(disposed)return
@@ -299,16 +322,32 @@ export function mountBoard(element, onAudition, requestDraw=()=>{}) {
           for(let j=0;j<modes.length;j++)scores[j]+=excitation[i][j]*rings[i]**2
         }
       }
-      const result=tracker.measure(live?energy:scores,clock,index,live)
-      const redraw=simulated!==live || index!==result.index
+      const current=requested??index
+      const result=tracker.measure(live?energy:scores,clock,current,live)
+      const redraw=simulated!==live
       const updateBars=live && (result.total>0 || total>0)
       simulated=live
-      index=result.index
       total=result.total
+      if(current!==result.index){
+        requested=result.index
+        plot.prepare(requested,()=>{
+          index=result.index
+          requested=undefined
+          refresh()
+        })
+        if(requested===undefined)return
+      }
       if(redraw){refresh();return}
       if(updateBars)drawDistribution()
     }
     if(changed)plot.draw(index,hover??selected,rings)
   }
-  return {update,dispose(){disposed=true; observer.disconnect(); container.remove()}}
+  function dispose(){
+    disposed=true
+    document.removeEventListener('visibilitychange',visibility)
+    followNotes(false)
+    observer.disconnect()
+    container.remove()
+  }
+  return {update,dispose}
 }

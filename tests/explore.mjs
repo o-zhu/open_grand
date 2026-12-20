@@ -1,3 +1,4 @@
+import {muteOutput} from './silent.mjs'
 // Exercise the release through the same controls used on the Piano page.
 // Optionally save full-size evidence outside the checkout via PIANO_CAPTURE.
 import {chromium,webkit} from 'playwright-core'
@@ -71,6 +72,7 @@ try{
   browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
   console.log('Piano controls and live soundboard',wk?'WebKit':'Chrome',browser.version(),portable?'offline':'served')
   const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:compat?'reduce':'no-preference'})
+  await muteOutput(page)
   if(portable&&wk)page.setDefaultNavigationTimeout(120000)
   if(compat)await page.addInitScript(()=>{
     window.AudioWorkletNode=undefined

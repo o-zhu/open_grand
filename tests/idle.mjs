@@ -1,3 +1,4 @@
+import {muteOutput} from './silent.mjs'
 // End-to-end wake/sleep test. The platform override selects the Windows
 // profile without claiming to measure a particular Windows driver.
 import assert from 'node:assert/strict'
@@ -13,6 +14,7 @@ const browser=process.argv.includes('--webkit')?await webkit.launch():await chro
 try{
   for(const windows of [true,false]){
     const page=await browser.newPage({viewport:{width:1160,height:740},deviceScaleFactor:1})
+    await muteOutput(page)
     const errors=[],requests=[]
     page.on('pageerror',e=>errors.push(e.message))
     page.on('request',r=>requests.push(new URL(r.url()).pathname))

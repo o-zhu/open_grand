@@ -1,6 +1,6 @@
 import {shiftMm} from '../action/shift.mjs';
 import * as T from 'three';
-import {unpack} from './model.mjs';
+import {assemble} from './assembly.mjs';
 import {glue} from './piano/belly-datum.mjs';
 import {swing} from './piano/fallboard-plan.mjs';
 import {optics} from './optics.mjs';
@@ -13,8 +13,8 @@ import {alignment,displacement,sustainBench} from './guides.mjs';
 import {landmarks} from './workshop.mjs';
 import {picker,spoonPicker} from './pick.mjs';
 import {stage} from './floor.mjs';
-import {surfaceGrain} from './surface.mjs';
 import {sampling} from './sampling.mjs';
+import {damage} from './damage.mjs';
 import {stationary} from './stationary.mjs';
 
 const pose=(position,target,fov,minAspect)=>({position,target,fov,minAspect});
@@ -49,13 +49,13 @@ export const presets={
 export const openView=name=>!['grand','lacquer','keys','fallboard','pedals','casters','underside','trapwork'].includes(name);
 export async function createInstrument(renderer,onProgress=()=>{}){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.003,35);
-  const {geometries,ambient,timber,keys,shade,wireLight,deskLight,plugs}=await unpack(onProgress);
-  const notes=new Float32Array(88*4),micro=surfaceGrain();
-  const uniforms={installedAction:{value:1},section:{value:0},separated:{value:0},highlight:{value:1},notes:{value:notes},levers:{value:new T.Vector3()},ambientPass:{value:ambient},
-    timberPass:{value:timber},plugs:{value:plugs},openBelly:{value:0},
-    deskLight:{value:deskLight},deskPresent:{value:0},
+  const pending=assemble(onProgress);
+  const notes=new Float32Array(88*4);
+  const uniforms={materialMap:{value:null},installedAction:{value:1},section:{value:0},separated:{value:0},highlight:{value:1},notes:{value:notes},levers:{value:new T.Vector3()},ambientPass:{value:null},
+    timberPass:{value:null},plugs:{value:null},openBelly:{value:0},
+    deskLight:{value:null},deskPresent:{value:0},
     keyMotion:{value:keyPivots},caught:{value:new T.Vector3()},trayLift:{value:0},shiftTravel:{value:0},
-    micro:{value:micro},wireLight:{value:wireLight},reflection:{value:null},keyboard:{value:null},upper:{value:null},
+    micro:{value:null},wireLight:{value:null},reflection:{value:null},keyboard:{value:null},upper:{value:null},
     leafUV:{value:new T.Vector4()},boardUV:{value:new T.Vector4()},rimUV:{value:new T.Vector4()},
     floorUV:{value:new T.Vector4()},floorLight:{value:null},
     mirrorOffset:{value:new T.Vector2()},
@@ -64,15 +64,30 @@ export async function createInstrument(renderer,onProgress=()=>{}){
   // Only mirrors and the cutaway need fragment discard. The ordinary
   // solid pass can use early depth rejection on tile-based GPUs.
   const clipped=new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:solidVertex,fragmentShader:solidFragment,defines:{CLIP_SOLIDS:1}});
+  const strings=makeWires(uniforms),floor=stage(uniforms);
+  // Submit both solid variants while geometry is in flight. These empty
+  // meshes only select shader programs. No extra draw or GPU readback.
+  if(renderer?.isWebGLRenderer){
+    const warm=new T.Scene(),g=new T.BufferGeometry();
+    warm.add(new T.Mesh(g,surface),new T.InstancedMesh(g,surface,1),floor,strings);
+    renderer.compile(warm,camera);
+  }
+  const {geometries,materials,ambient,timber,keys,shade,wireLight,deskLight,plugs,action,donor,micro}=await pending;
+  uniforms.materialMap.value=materials;
+  uniforms.ambientPass.value=ambient;
+  uniforms.timberPass.value=timber;
+  uniforms.plugs.value=plugs;
+  uniforms.wireLight.value=wireLight;
+  uniforms.micro.value=micro;
+  uniforms.deskLight.value=deskLight;
   const objects={};
   for(const [name,geo] of Object.entries(geometries)){
     const mesh=new T.Mesh(geo,surface);mesh.name=name;scene.add(mesh);objects[name]=mesh;
   }
-  const strings=makeWires(uniforms);
-  const floor=objects.ground=stage(uniforms);
+  objects.ground=floor;
   scene.add(floor,strings);
-  const array=rank(scene,surface,keys,shade);
-  const frame=drawer(keys,surface,shade),guides=alignment();
+  const array=rank(scene,surface,keys,shade,action,donor);
+  const frame=drawer(keys,surface,shade,action),guides=alignment();
   scene.add(frame,guides);
   const moving=scene.children.filter(o=>o===frame||o.isInstancedMesh||['Rails','Key sticks','keys','keyframe'].includes(o.name));
   const sustain=sustainBench(objects.pedals);
@@ -90,6 +105,8 @@ export async function createInstrument(renderer,onProgress=()=>{}){
   const mirrors=optics(renderer,scene,objects,uniforms,solids,clipped);
   const samples=sampling(renderer);
   const layers=stationary(renderer,scene);
+  let region;
+  const resetRegion=()=>region?.invalidate();
   const drawLayer=i=>mirrors.drawCached(camera,i,layers);
   function draw(count=1,alpha=0,useLayers=true){
     uniforms.deskPresent.value=Number(objects.rest.visible);
@@ -98,7 +115,12 @@ export async function createInstrument(renderer,onProgress=()=>{}){
     // resolved depth where a wire or a hammer crosses a static silhouette.
     // Cutaway benches have too little fixed geometry to justify caching.
     const cache=useLayers&&count<=2&&objects.cast.visible&&layers?.fits(count)&&!renderer.getRenderTarget();
-    samples.draw(scene,camera,count,uniforms.mirrorOffset.value,cache?drawLayer:undefined);
+    // Reuse the two-pass sampler's existing texture. Keep the single-pass
+    // and direct fallbacks free of any extra full-size image allocation.
+    const reuse=cache&&count===2;
+    if(reuse)region??=damage(scene,objects,uniforms,array,strings,layers);
+    else resetRegion();
+    samples.draw(scene,camera,count,uniforms.mirrorOffset.value,cache?drawLayer:undefined,reuse?region:undefined);
     samples.dissolve(alpha);
   }
   function still(count,alpha){
@@ -112,12 +134,12 @@ export async function createInstrument(renderer,onProgress=()=>{}){
     c.far=Math.max(12,d+9);
     c.updateProjectionMatrix();
   }
-  function invalidate(){mirrors.invalidate();layers?.invalidate()}
+  function invalidate(){mirrors.invalidate();layers?.invalidate();resetRegion()}
   function setLid(position){lid.setLid(position);invalidate()}
   function setDesk(on){lid.setDesk(on);invalidate()}
   function setHighlight(on){
     uniforms.highlight.value=Number(!!on);
-    mirrors.invalidate();
+    mirrors.invalidate();resetRegion();
   }
   const choose=picker(objects,scene,renderer.domElement,keys,notes);
   const pedalAt=spoonPicker(objects.pedals,sustain,uniforms);
@@ -130,7 +152,7 @@ export async function createInstrument(renderer,onProgress=()=>{}){
   let cover=0;
   objects.board.matrixAutoUpdate=false;
   function setFallboard(amount){
-    cover=Math.max(0,Math.min(1,amount));
+    resetRegion();cover=Math.max(0,Math.min(1,amount));
     swing(cover,objects.board.matrix);
     objects.board.matrixWorldNeedsUpdate=true;
   }
@@ -205,8 +227,14 @@ export async function createInstrument(renderer,onProgress=()=>{}){
     if(exploded)guides.update(notes,travel);
   }
   function pick(raycaster){return turned||cover>0?null:choose(raycaster,open,rankVisible,exploded);}
+  function releaseCaches(){
+    region?.release();region=null;
+    layers?.release();mirrors.release();samples.release();
+  }
+  renderer.domElement?.addEventListener?.('webglcontextrestored',resetRegion)
   function dispose(){
-    layers?.dispose();mirrors.dispose();samples.dispose();ambient.dispose();timber.dispose();wireLight.dispose();deskLight.dispose();micro.dispose();array.dispose();
+    renderer.domElement?.removeEventListener?.('webglcontextrestored',resetRegion)
+    region?.release();layers?.dispose();mirrors.dispose();samples.dispose();materials.dispose();ambient.dispose();timber.dispose();wireLight.dispose();deskLight.dispose();micro.dispose();array.dispose();
     for(const o of scene.children){o.geometry.dispose();if(o.material!==surface)o.material.dispose();}
     clipped.dispose();surface.dispose();scene.clear();
   }
@@ -214,5 +242,5 @@ export async function createInstrument(renderer,onProgress=()=>{}){
   camera.lookAt(...presets.grand.target);
   onProgress(1);
   const points=landmarks(objects.dampers,uniforms);
-  return {scene,camera,draw,still,forget:samples.forget,update,pick,pedalAt,points,dispose,presets,setOpenwork,setFallboard,setLid,setDesk,setHighlight,prepareCamera,keys};
+  return {scene,camera,draw,still,forget:samples.forget,update,pick,pedalAt,points,dispose,releaseCaches,presets,setOpenwork,setFallboard,setLid,setDesk,setHighlight,prepareCamera,keys};
 }

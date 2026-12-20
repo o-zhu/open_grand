@@ -2,6 +2,7 @@
 import {field,modeGrid} from './field.mjs'
 import {pitch} from '../pitch.mjs'
 import {modes} from './board.mjs'
+import {painter} from './paint.mjs'
 
 const {nx,nz,x0,z0,dx,dz,outline,points,ribs,bridges}=field
 const ivory='#fff5df', brass='#edcc92', cool='#83c5cf'
@@ -26,9 +27,12 @@ function dot(ctx, x,y,r, fill, stroke, width) {
   if (stroke) {ctx.strokeStyle=stroke; ctx.lineWidth=width; ctx.stroke()}
 }
 function size(canvas,w,h,ratio) {
-  canvas.width=max(1,round(w*ratio))
-  canvas.height=max(1,round(h*ratio))
+  const width=max(1,round(w*ratio)),height=max(1,round(h*ratio))
+  if(canvas.width!==width)canvas.width=width
+  if(canvas.height!==height)canvas.height=height
   const ctx=canvas.getContext('2d')
+  ctx.setTransform(1,0,0,1,0,0)
+  ctx.clearRect(0,0,width,height)
   ctx.scale(ratio,ratio)
   ctx.lineJoin=ctx.lineCap='round'
   return ctx
@@ -36,29 +40,22 @@ function size(canvas,w,h,ratio) {
 
 // Upsample the displacement before mapping to signed colours. Draw the
 // nodal contours at actual interpolated zeros, excluding flat outer cells.
-function paint(ctx, index, top, left, width, height) {
+function paint(ctx, index, top, left, width, height, cache) {
   const samples=modeGrid(index)
-  const image=document.createElement('canvas')
-  const W=image.width=round(width*1.35), H=image.height=round(height*1.35)
-  const layer=image.getContext('2d'), bitmap=layer.createImageData(W,H)
-  const pixels=bitmap.data
-  for(let j=0;j<H;j++) {
-    const z=(1-(j+.5)/H)*(nz-1), row=Math.floor(z), t=z-row
-    for(let i=0;i<W;i++) {
-      const x=(i+.5)/W*(nx-1), col=Math.floor(x), s=x-col
-      const p=nx*row+col, k=4*(j*W+i)
-      const a=samples[p], b=samples[p+1], c=samples[p+nx], d=samples[p+nx+1]
-      const f=((1-t)*((1-s)*a+s*b)+t*((1-s)*c+s*d))/127
-      const u=(i+.47*j)*1.7
-      const grain=1.4*Math.sin(u+.18*Math.sin(u*.11)) + 1.3*Math.sin(u*.24)
-      const l=Math.pow(abs(f),.58), pos=f>0
-      const tint=grain + max(0,1-abs(abs(f)*8-round(abs(f)*8))*24)*17*min(1,l*14)
-      pixels[k]=30+(pos?208:73)*l+tint
-      pixels[k+1]=33+(pos?145:150)*l+tint
-      pixels[k+2]=33+(pos?56:166)*l+tint
-      pixels[k+3]=255
-    }
+  const W=round(width*1.35),H=round(height*1.35)
+  if(cache.image?.width!==W||cache.image?.height!==H){
+    const image=document.createElement('canvas')
+    image.width=W;image.height=H
+    const layer=image.getContext('2d')
+    Object.assign(cache,{image,layer,bitmap:null,fill:null,ready:null})
   }
+  const {image,layer}=cache
+  const bitmap=cache.bitmap??=layer.createImageData(W,H)
+  if(cache.ready!==index){
+    cache.fill??=painter(W,H,nx,nz)
+    cache.fill(samples,bitmap.data)
+  }
+  cache.ready=null
   layer.putImageData(bitmap,0,0)
   ctx.drawImage(image,left,top,width,height)
   const w=width/(nx-1),h=height/(nz-1)
@@ -85,12 +82,15 @@ function paint(ctx, index, top, left, width, height) {
 }
 
 export function makePlot(map, chart) {
-  const base=document.createElement('canvas')
+  const base=document.createElement('canvas'),cache={},lit=new Uint8Array(88)
+  let lastKey,font,peak
   let W,H,w,h,ratio,canvas,bars,scale,locations=[],index,transform
 
   function redraw(mode) {
     index=mode
-    if (!(W>1 && H>1)) return
+    lastKey=null
+    if (!(W>24 && H>24)) return
+    peak=max(...modes[index].weights.map(abs))
     const ctx=size(base,W,H,ratio)
     const path=outline.map(transform)
     // Layer a slim timber edge against a soft contact shadow.
@@ -103,7 +103,7 @@ export function makePlot(map, chart) {
     ctx.save()
     ctx.clip()
     const [x,y]=transform([x0,z0+(nz-1)*dz])
-    paint(ctx,index,y,x,(nx-1)*dx*scale,(nz-1)*dz*scale)
+    paint(ctx,index,y,x,(nx-1)*dx*scale,(nz-1)*dz*scale,cache)
     for (const rib of ribs) {
       line(ctx,rib.map(transform),'#11141128',scale*.026)
       line(ctx,rib.map(transform),'#fff0c633',.8)
@@ -124,10 +124,16 @@ export function makePlot(map, chart) {
   }
 
   function resize() {
-    W=map.clientWidth; H=map.clientHeight; w=chart.clientWidth; h=chart.clientHeight
-    ratio=min(2,devicePixelRatio||1)
+    const d=min(2,devicePixelRatio||1)
+    const width=map.clientWidth,height=map.clientHeight
+    const cw=chart.clientWidth,ch=chart.clientHeight
+    font='500 13px '+(getComputedStyle(map).fontFamily||'sans-serif')
+    if(w!==cw||h!==ch||ratio!==d){
+      w=cw;h=ch;bars=size(chart,w,h,d);lastKey=null
+    }
+    if(W===width&&H===height&&ratio===d)return
+    W=width;H=height;ratio=d
     canvas=size(map,W,H,ratio)
-    bars=size(chart,w,h,ratio)
     scale=min((W-22)/2.15,(H-22)/1.55)
     transform=([x,z])=>[W/2+(x-1.65)*scale,H/2-z*scale]
     locations=points.map(transform)
@@ -141,7 +147,11 @@ export function makePlot(map, chart) {
     ctx.clearRect(0,0,W,H)
     ctx.drawImage(base,0,0,W,H)
     const chosen=selected-21
-    for (const [i,amount] of energy.entries()) if (amount>.015) {
+    let chartChanged=lastKey!==chosen
+    for (let i=0;i<88;i++) {
+      const amount=energy[i],on=+(amount>.015)
+      if(lit[i]!==on){lit[i]=on;chartChanged=true}
+      if(!on)continue
       const [x,y]=locations[i]
       ctx.save()
       ctx.globalAlpha=min(1,.36+amount)
@@ -157,7 +167,7 @@ export function makePlot(map, chart) {
     const tx=x+(x>W-80?-38:38), ty=y+(y<52?28:-28)
     line(ctx,[[x,y],[tx,ty]],'#1e1a16ad',2.8)
     line(ctx,[[x,y],[tx,ty]],ivory,.9)
-    ctx.font='500 13px '+(getComputedStyle(map).fontFamily||'sans-serif')
+    ctx.font=font
     ctx.textAlign='center'
     ctx.fillStyle='#191815'
     ctx.beginPath()
@@ -167,8 +177,9 @@ export function makePlot(map, chart) {
     ctx.fillStyle=ivory
     ctx.fillText(pitch(selected),tx,ty+4.5)
 
+    if(!chartChanged)return
+    lastKey=chosen
     const {weights}=modes[index], step=w/88
-    const peak=max(...weights.map(abs))
     bars.clearRect(0,0,w,h)
     line(bars,[[0,h/2],[w,h/2]],'#ffffff4d',1)
     for(let i=0;i<88;i++) {
@@ -193,5 +204,50 @@ export function makePlot(map, chart) {
     })
     return key
   }
-  return {resize,draw,pick}
+  // Only automatic changes need background painting. Keep the interactive
+  // selector synchronous, and present the map and label in the same turn.
+  let worker,pending,serial=0,timeout
+  function useWorker(enable){
+    clearTimeout(timeout)
+    pending=null
+    worker?.terminate()
+    worker=null
+    if(!enable||typeof Worker==='undefined')return
+    try{
+      const w=worker=new Worker('./paint.js',{type:'module'})
+      w.onmessage=({data})=>{
+        if(worker!==w||pending?.id!==data.id)return
+        const {mode,finish,width,height}=pending
+        if(width===cache.image.width&&height===cache.image.height){
+          try{cache.bitmap=new ImageData(data.pixels,width,height)}
+          catch{return fallback()}
+          cache.fill=null
+          cache.ready=mode
+        }
+        clearTimeout(timeout)
+        pending=null
+        finish()
+      }
+      w.onerror=w.onmessageerror=e=>{e.preventDefault();if(w===worker)fallback()}
+    }catch{useWorker(false)}
+  }
+  function fallback(){
+    const job=pending
+    useWorker(false)
+    job?.finish()
+  }
+  function prepare(mode,finish){
+    if(!worker||!cache.image)return finish()
+    const {width,height}=cache.image,id=++serial
+    clearTimeout(timeout)
+    pending={id,mode,width,height,finish}
+    timeout=setTimeout(fallback,120)
+    try{
+      const pixels=cache.bitmap?.data
+      cache.bitmap=null
+      const samples=modeGrid(mode).slice()
+      worker.postMessage({id,width,height,nx,nz,samples,pixels},pixels?[samples.buffer,pixels.buffer]:[samples.buffer])
+    }catch{fallback()}
+  }
+  return {resize,draw,pick,useWorker,prepare}
 }

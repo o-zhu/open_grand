@@ -27,9 +27,15 @@ async function decoded(){
 }
 const action=await decoded(),{keys,scene}=action
 for(const name of ['Rails','Action frame','Key sticks','action Hammer head','action Bass head']){
-  const {tags}=scene.getObjectByName(name).geometry.attributes
+  const object=scene.getObjectByName(name)
+  const {tags}=object.geometry.attributes
+  const table=object.material.uniforms.materialMap.value.image
   let lo=1,hi=0
-  for(let i=0;i<tags.count;i++){lo=Math.min(lo,tags.getZ(i));hi=Math.max(hi,tags.getZ(i))}
+  for(let i=0;i<tags.count;i++){
+    const z=tags.getZ(i)
+    const light=tags.getX(i)>=256?table.data[4*(table.width+z)+1]:z
+    lo=Math.min(lo,light);hi=Math.max(hi,light)
+  }
   assert(lo>0&&hi<1&&hi-lo>.35,'Missing action lighting on '+name)
 }
 const pose=(name,i)=>{

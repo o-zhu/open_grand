@@ -11,14 +11,15 @@ extern double exp(double),cos(double),sin(double);
 static struct { int d;float a,b,c,e; } room_ray[ROOM_RAYS*2];
 typedef float room_vec __attribute__((vector_size(16)));
 #define ROOM_GROUPS ((ROOM_MODES+3)/4+8)
-static struct { int bus;room_vec a,b,g,h,k,m; } room_mode[ROOM_GROUPS];
+typedef struct {int bus;room_vec a,b,g,h,k,m;} RoomMode;
+static RoomMode room_mode[ROOM_GROUPS];
 static unsigned room_groups;
-static int room_direct,room_back,room_field,room_length[16],room_diff[8];
+static int room_span=128,room_direct,room_back,room_field,room_length[16],room_diff[8];
 static float room_hp,room_xp,room_top,room_eq[2][5];
 static float room_loss[16],room_tilt[16],room_lp,room_ls;
 static struct {
  unsigned n;
- float in[2][16384],echo[2][16384];
+ float in[2][16384+128],echo[2][16384];
  room_vec x[ROOM_GROUPS],y[ROOM_GROUPS];
  float lines[16][16384],diff[8][4096],low[16],air[16];
  float bed[8],eq[2][2][2];
@@ -33,6 +34,7 @@ static void room_init(int rate){
  room_direct=(int)(.0025*rate+.5);
  room_field=(int)(.065*rate+.5);
  room_back=(int)(.043*rate+.5);
+ room_span=128;
  for(unsigned i=0;i<ROOM_RAYS;i++){
   const float *p=room_rays[i];
   for(int j=0;j<2;j++){
@@ -40,6 +42,10 @@ static void room_init(int rate){
    float u=p[1]*(1-2*j);
    double dt=(p[0]*.001+.33*u/343)*rate;
    int d=room_ray[k].d=(int)dt;
+   // Write one block of new inputs before reading the delayed rays. Even at
+   // extreme rates, keep both interpolation taps safe from ring overwrite.
+   int safe=ROOM_WRAP-(d&ROOM_WRAP);
+   if(safe<room_span)room_span=safe>0?safe:1;
    float g=p[2]*.5f*(1-.12f*u);
    room_ray[k].a=g*(1+p[3])*(1+d-dt);
    room_ray[k].b=g*(1-p[3])*(1+d-dt);
@@ -125,6 +131,33 @@ static inline void room_late(float l,float r,unsigned n,float *left,float *right
  *left=outs[0]+outs[1];
  *right=outs[0]-outs[1];
 }
+// Pipeline independent modes while the preceding rotation completes.
+// Apply velocity, then displacement, in the shipped solver's reduction order.
+#define ROOM_BATCH 3
+static inline __attribute__((always_inline))
+void room_rotate(unsigned i,int count,float bus[8][128],room_vec *L,room_vec *R,int frames){
+ room_vec x[ROOM_BATCH],y[ROOM_BATCH];
+ #pragma clang loop unroll(full)
+ for(int j=0;j<count;j++){
+  x[j]=RM.x[i+j];y[j]=RM.y[i+j];
+ }
+ for(int t=0;t<frames;t++){
+  #pragma clang fp reassociate(off)
+  #pragma clang loop unroll(full)
+  for(int j=0;j<count;j++){
+   const RoomMode *p=room_mode+i+j;
+   room_vec old=x[j];
+   x[j]=p->a*old-p->b*y[j]+bus[p->bus][t];
+   y[j]=p->a*y[j]+p->b*old;
+   L[t]=(L[t]+p->k*y[j])+p->g*x[j];
+   R[t]=(R[t]+p->m*y[j])+p->h*x[j];
+  }
+ }
+ #pragma clang loop unroll(full)
+ for(int j=0;j<count;j++){
+  RM.x[i+j]=x[j];RM.y[i+j]=y[j];
+ }
+}
 // Reuse oscillator coefficients in registers for one render quantum.
 static void room_block(float *stereo,int frames){
  float bus[8][128];
@@ -136,30 +169,39 @@ static void room_block(float *stereo,int frames){
   unsigned n=RM.n++,d=(n-room_direct)&ROOM_WRAP;
   float l=RM.in[0][n&ROOM_WRAP]=stereo[2*t]*1.25f;
   float r=RM.in[1][n&ROOM_WRAP]=stereo[2*t+1]*1.25f;
+  if((n&ROOM_WRAP)<128){
+   RM.in[0][(n&ROOM_WRAP)+16384]=l;
+   RM.in[1][(n&ROOM_WRAP)+16384]=r;
+  }
   unsigned z=(n-room_field)&ROOM_WRAP;
   float mid=.5f*(RM.in[0][z]+RM.in[1][z]),side=.5f*(RM.in[0][z]-RM.in[1][z]);
-  float in[8]={l,r,RM.in[0][d],RM.in[1][d],0,0,mid,side};
-  for(unsigned i=0;i<ROOM_RAYS*2;i++){
-   unsigned u=(n-room_ray[i].d)&ROOM_WRAP,w=(u-1)&ROOM_WRAP;
-   in[4+(i&1)]+=RM.in[0][u]*room_ray[i].a+RM.in[1][u]*room_ray[i].b+
-                 RM.in[0][w]*room_ray[i].c+RM.in[1][w]*room_ray[i].e;
-  }
-  for(int k=0;k<8;k++)bus[k][t]=in[k];
+  bus[0][t]=l;bus[1][t]=r;
+  bus[2][t]=RM.in[0][d];bus[3][t]=RM.in[1][d];
+  bus[4][t]=bus[5][t]=0;bus[6][t]=mid;bus[7][t]=side;
   L[t]=R[t]=(room_vec){0};
   room_late(l,r,n,&stereo[2*t],&stereo[2*t+1]);
  }
- for(unsigned i=0;i<room_groups;i++){
-  room_vec x=RM.x[i],y=RM.y[i];
-  room_vec a=room_mode[i].a,b=room_mode[i].b;
-  room_vec g=room_mode[i].g,h=room_mode[i].h,k=room_mode[i].k,m=room_mode[i].m;
-  float *input=bus[room_mode[i].bus];
-  for(int t=0;t<frames;t++){
-   room_vec old=x;
-   x=a*x-b*y+input[t];y=a*y+b*old;
-   L[t]+=g*x+k*y;R[t]+=h*x+m*y;
+ // Sum rays in their original order, with four adjacent times in each vector.
+ // Mirror the first 128 frames so a delayed vector can cross the ring end.
+ typedef float Slice __attribute__((vector_size(16),aligned(1),may_alias));
+ for(int t=frames;t<((frames+3)&~3);t++)bus[4][t]=bus[5][t]=0;
+ for(unsigned i=0;i<ROOM_RAYS*2;i++){
+  #pragma clang fp reassociate(off)
+  unsigned w=(first-1-room_ray[i].d)&ROOM_WRAP;
+  float *dst=bus[4+(i&1)],*l=&RM.in[0][w],*r=&RM.in[1][w];
+  float a=room_ray[i].a,b=room_ray[i].b,c=room_ray[i].c,e=room_ray[i].e;
+  for(int t=0;t<frames;t+=4){
+   Slice u=*(Slice*)(l+t+1),v=*(Slice*)(r+t+1);
+   Slice p=*(Slice*)(l+t),q=*(Slice*)(r+t);
+   *(Slice*)(dst+t)+=u*a+v*b+p*c+q*e;
   }
-  RM.x[i]=x;RM.y[i]=y;
  }
+
+ unsigned i=0;
+ for(;i+ROOM_BATCH<=room_groups;i+=ROOM_BATCH)
+  room_rotate(i,ROOM_BATCH,bus,L,R,frames);
+ for(;i<room_groups;i++)
+  room_rotate(i,1,bus,L,R,frames);
  for(int t=0;t<frames;t++){
   unsigned n=first+t,b=(n-room_back)&ROOM_WRAP;
   room_vec a=L[t],c=R[t];
@@ -178,7 +220,7 @@ static void room_block(float *stereo,int frames){
 }
 static void room_process(float *stereo,int frames){
  while(frames>0){
-  int n=frames>128?128:frames;
+  int n=frames>room_span?room_span:frames;
   room_block(stereo,n);frames-=n;stereo+=2*n;
  }
 }

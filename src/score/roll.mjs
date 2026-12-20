@@ -7,13 +7,21 @@ export function mountRoll(el,score,onSeek) {
   el.replaceChildren(canvas)
   const ctx = canvas.getContext('2d')
   const {notes,duration} = score
-  let start=0, span=0, last=0
+  let start=0, span=0, last=0, w=0, h=0, drawn
+  // Imported rolls can span hours. Prefix maxima preserve held notes
+  // which started before the viewport, including overlapping voices.
+  const ends = new Float64Array(notes.length)
+  let latest=0
+  for(let i=0;i<notes.length;i++){
+    latest=Math.max(latest,notes[i].time+notes[i].duration)
+    ends[i]=latest
+  }
   const low = notes.reduce((n,e)=>Math.min(n,e.midi),54)-2
   const high = notes.reduce((n,e)=>Math.max(n,e.midi),66)+2
   function update(time) {
     last = time
-    const w = canvas.clientWidth, h = canvas.clientHeight
-    if (!w || !h) return
+    if (!w || !h || time===drawn) return
+    drawn=time
     span = Math.min(duration,Math.max(7,w/57))
     start = Math.max(0,Math.min(duration-span,time-span*.32))
     const y = m=>14+(high-m)*(h-43)/(high-low)
@@ -38,14 +46,21 @@ export function mountRoll(el,score,onSeek) {
     ctx.beginPath()
     ctx.rect(31,0,w-37,h)
     ctx.clip()
-    for (const n of notes) {
+    let lo=0, hi=ends.length
+    while(lo<hi){
+      const m=(lo+hi)>>>1
+      if(ends[m]<start)lo=m+1
+      else hi=m
+    }
+    const size = Math.max(2.2,Math.min(8,(h-43)/(high-low)*.88))
+    for (let i=lo;i<notes.length;i++) {
+      const n=notes[i]
       if (n.time>start+span) break
       const stop = n.time+n.duration
       if (stop<start) continue
       const active = n.time<=time && time<stop
       ctx.fillStyle = active?'#a03935':(n.midi<60?'#574021':'#16222c')
       ctx.globalAlpha = active?1:.45+.5*n.velocity/127
-      const size = Math.max(2.2,Math.min(8,(h-43)/(high-low)*.88))
       ctx.beginPath()
       ctx.roundRect(x(n.time),y(n.midi)-size/2,Math.max(2,x(stop)-x(n.time)-1),size,2)
       ctx.fill()
@@ -56,9 +71,11 @@ export function mountRoll(el,score,onSeek) {
   }
   const observer = new ResizeObserver(()=>{
     const d = Math.min(2,window.devicePixelRatio)
-    canvas.width = canvas.clientWidth*d
-    canvas.height = canvas.clientHeight*d
-    ctx.scale(d,d)
+    w=canvas.clientWidth; h=canvas.clientHeight
+    if(canvas.width!==Math.floor(w*d))canvas.width = w*d
+    if(canvas.height!==Math.floor(h*d))canvas.height = h*d
+    ctx.setTransform(d,0,0,d,0,0)
+    drawn=undefined
     update(last)
   })
   observer.observe(canvas)

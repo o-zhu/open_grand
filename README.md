@@ -66,9 +66,10 @@ Open [127.0.0.1:4859](http://127.0.0.1:4859/). Use a recent desktop browser with
 | --- | --- |
 | `npm run build` | Static site in `dist/`, ready to host over HTTPS |
 | `npm start` | Serve an existing build on loopback |
-| `npm run portable` | One self-contained `outputs/Open Grand.html`, about 22 MiB |
+| `npm run portable` | One self-contained `outputs/Open Grand.html`, about 20 MiB |
 | `npm run midi` | Six reconstructed MIDI files, notices and checksums in `outputs/MIDI/` |
 | `npm test` | Core mechanics, geometry, playback and solver checks |
+| `npm run benchmark` | [Silent Chrome playback timings](docs/performance.md), with optional extra tabs |
 
 The offline file includes all seven scores and runs without a server. See [building and testing](CONTRIBUTING.md) for browser tests, optional tools and smaller deployments.
 
