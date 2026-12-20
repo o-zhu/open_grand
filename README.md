@@ -6,6 +6,10 @@
 
 Open Grand is a playable concert grand for the browser. Follow one note from a fingertip to a felt hammer, through a bank of 243 strings and across a ribbed spruce soundboard. The mechanism keeps playing as you pull it apart.
 
+**[Download the offline piano](https://github.com/o-zhu/open_grand/releases/latest/download/Open-Grand.html)** · [AU, VST3 and standalone for Mac](https://github.com/o-zhu/open_grand/releases/latest/download/Open-Grand-macOS-arm64.zip) · [Release notes and checksums](https://github.com/o-zhu/open_grand/releases/latest)
+
+Open the single HTML file in a desktop browser to play all seven scores offline. For an Apple silicon Mac with macOS 12 or later, the [native edition](https://github.com/o-zhu/open_grand/tree/main/plugin) brings the same full-rate Lune Physical engine to your audio host. Check the installation notes for the current build.
+
 ## Try this first
 
 1. Open [the opening of *Clair de lune*](https://open-grand.zhuou557737.chatgpt.site/?piece=debussy&t=0&camera=exploded). Press **Play** and drag to orbit. Find the moving hammer heads below the plate.
@@ -88,8 +92,14 @@ The offline file includes all seven scores and runs without a server. See [build
 
 Open Grand is free to play. If you’ve enjoyed it, you can [leave Oliver Zhu a one-time tip on Ko-fi](https://ko-fi.com/oliverzhu).
 
+## Performance
+
+[Reproduce the silent benchmarks](docs/performance.md). The full-rate piano rendered all seven bundled performances sample for sample against v1.0.0 in the default concert setting. The renderer reuses unchanged pixels while you play. Soundboard fills the full width of the window and can project live motion on supported GPUs.
+
 ## Credits and license
 
 Open Grand grew out of three days of work across several chats. GPT-6.3 Astra in Persistent mode built most of the instrument. Human direction, visual review and repeated listening comparisons shaped the geometry, tone and performances.
 
 The original project code and documentation are released under the [MIT License](LICENSE). Keep the [third-party notices](NOTICE.txt) and [score credits](assets/score/NOTICE.txt) with redistributions. The piano and room references used for calibration, including their adaptations here, carry [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) attribution requirements. Editions, fonts and software have their own terms. See the [asset guide](docs/credits.md).
+
+The [Mac binaries](plugin/NOTICES.md) combine the MIT-licensed piano with JUCE under the GNU Affero GPL v3. The matching native source archive is available with each Mac release.
