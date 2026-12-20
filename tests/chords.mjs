@@ -15,7 +15,7 @@ laboratory(wasm).voicing(concertPreset.voice)
 // [exactly simultaneous groups, adjacent nonzero offsets under 32 ms].
 // Count the latter separately. Some are rolls, others are rapid passages.
 const counts={debussy:[5,560],chopin:[2,358],zimerman:[117,8650],
-  bach:[9,798],mendelssohn:[6,611],nutcracker:[24,3264],bells:[51,0]}
+  bach:[9,798],mendelssohn:[6,611],nutcracker:[24,3264],smile:[15,826],bells:[51,0]}
 assert.deepEqual(repertoire.map(s=>s.id),Object.keys(counts))
 for(const id of Object.keys(chords))assert.ok(Object.hasOwn(counts,id))
 const tempi=[.4,1,1.5],rates=[44100,48000,96000]

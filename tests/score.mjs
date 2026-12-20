@@ -32,10 +32,10 @@ try {
     return api.repertoire.map(s=>s.id)
   })
   // Performed notes and sustain changes are independent of notation cues.
-  // The sonata and the suite use a time-proportional piano roll.
+  // MIDI files use a time-proportional piano roll.
   const expected={
     debussy:[1501,266,781],chopin:[604,126,189],zimerman:[14533,2724,0],
-    bach:[1845,132,1030],mendelssohn:[1320,194,604],nutcracker:[6053,350,0],bells:[194,34,90]
+    bach:[1845,132,1030],mendelssohn:[1320,194,604],nutcracker:[6053,350,0],smile:[1621,216,0],bells:[194,34,90]
   }
   assert.deepEqual(ids,Object.keys(expected))
   for (const [width,height] of [[1000,240],[360,170]]) {
@@ -74,7 +74,7 @@ try {
       console.log(width,JSON.stringify(info))
       assert.ok(info.valid && info.alternating && info.ordered)
       assert.deepEqual([info.n,info.pedals,info.cues],expected[id],id)
-      assert.equal(info.roll,id==='zimerman'||id==='nutcracker')
+      assert.equal(info.roll,id==='zimerman'||id==='nutcracker'||id==='smile')
       if(!info.roll){
         assert.ok(info.pages>1)
         assert.ok(info.lastY>=0 && info.lastY<height)

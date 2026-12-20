@@ -4,7 +4,8 @@ const performances = new Map([
   ['zimerman', ['Krystian Zimerman', 'Chopin · Sonata No. 2 in B-flat minor, Op. 35', '8G0g5TbkyE0']],
   ['bach', ['Víkingur Ólafsson', 'Bach · Prelude & Fugue in C minor, BWV 847, live at Harpa, Reykjavík', 'CGVL5j6BEKs']],
   ['mendelssohn', ['Yuja Wang', 'Mendelssohn · Song Without Words in F-sharp minor, Op. 67 No. 2', 'mGaruN5VZPA']],
-  ['nutcracker', ['Yeol Eum Son', 'Tchaikovsky · The Nutcracker Suite, arranged by Mikhail Pletnev', 'TCXFbH2rDtI']]
+  ['nutcracker', ['Yeol Eum Son', 'Tchaikovsky · The Nutcracker Suite, arranged by Mikhail Pletnev', 'TCXFbH2rDtI']],
+  ['smile', ['Riyandi Kusuma', 'Lady Gaga & Bruno Mars · Die With A Smile, arranged by Riyandi Kusuma', 'IGhWoBfQWmQ']]
 ])
 
 export const performer = id=>performances.get(id)?.[0]

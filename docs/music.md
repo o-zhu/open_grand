@@ -12,9 +12,10 @@ a note or the piano roll to seek.
 | Bach · Prelude and Fugue in C minor, BWV 847 | [Víkingur Ólafsson at Harpa, Reykjavík](https://www.youtube.com/watch?v=CGVL5j6BEKs) | [MusicXML](../assets/score/bach-bwv847.musicxml) |
 | Mendelssohn · Song Without Words in F-sharp minor, Op. 67 No. 2 | [Yuja Wang at the Wiener Konzerthaus](https://www.youtube.com/watch?v=mGaruN5VZPA) | [MusicXML](../assets/score/mendelssohn-op67-2.musicxml) |
 | Tchaikovsky · *The Nutcracker Suite*, arr. Mikhail Pletnev | [Yeol Eum Son](https://www.youtube.com/watch?v=TCXFbH2rDtI) | [MIDI piano roll](../assets/score/tchaikovsky-nutcracker.mid) |
+| Lady Gaga & Bruno Mars · [*Die With A Smile*](https://open-grand.zhuou557737.chatgpt.site/?piece=smile) | Arranged and performed by [Riyandi Kusuma](https://www.youtube.com/watch?v=IGhWoBfQWmQ) | [MIDI piano roll](../assets/score/die-with-a-smile.mid) |
 | *Vesper Bells* · Étude in D-flat major | Original 16-bar miniature for this piano | [MusicXML](../assets/score/vesper-bells.musicxml) |
 
-The six studies estimate note timing, touch and pedaling in MIDI. The
+The seven studies estimate note timing, touch and pedaling in MIDI. The
 release excludes the reference audio. Listen around 57 seconds
 into *Clair de lune*. Seven notes of a G-flat chord unfold over about 169 ms.
 The Moonlight example in **Inside the sound** brings them together so you
@@ -31,7 +32,7 @@ and [3:50](https://open-grand.zhuou557737.chatgpt.site/?piece=nutcracker&t=230&v
 follow the longer melody notes across the short, quiet figures below.
 The reviewed Piano Fit transcription contains 6,053 attacks and 175 sustain pedal holds.
 
-Run `npm run midi` to write the six performance studies, their checksums,
+Run `npm run midi` to write the seven performance studies, their checksums,
 durations and notices to `outputs/MIDI/`. Each file preserves the exact
 events used for playback. The original miniature is stored in MusicXML.
 

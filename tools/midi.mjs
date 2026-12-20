@@ -13,7 +13,8 @@ const names={
   zimerman:'Chopin - Sonata No. 2 - Zimerman',
   bach:'Bach - Prelude and Fugue BWV 847 - Ólafsson',
   wang:'Mendelssohn - Op. 67 No. 2 - Wang',
-  son:'Tchaikovsky - The Nutcracker Suite - Son'
+  son:'Tchaikovsky - The Nutcracker Suite - Son',
+  kusuma:'Lady Gaga & Bruno Mars - Die With A Smile - Kusuma'
 }
 const manifest=[]
 for(const {id,performanceID:study,composer,title,catalogue,file} of repertoire){

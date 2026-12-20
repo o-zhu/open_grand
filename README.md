@@ -18,6 +18,8 @@ Open the single HTML file in a desktop browser to play all seven scores offline.
 
 Click the title to choose a performance. [The Nutcracker Suite](https://open-grand.zhuou557737.chatgpt.site/?piece=nutcracker) follows Yeol Eum Son through three dances in Mikhail Pletnev’s arrangement. [Listen at 3:35](https://open-grand.zhuou557737.chatgpt.site/?piece=nutcracker&t=215&view=score) for the long melody over the rippling accompaniment.
 
+Riyandi Kusuma’s piano arrangement of [Die With A Smile](https://open-grand.zhuou557737.chatgpt.site/?piece=smile) follows the suite, just before *Vesper Bells*.
+
 Press **Play** to continue in order. The piano rings for three seconds after the last release before the next piece begins. **Next** skips ahead immediately. **Loop** repeats the current piece. *Vesper Bells*, an original miniature, always closes the program.
 
 **Import MIDI** accepts standard MIDI, MusicXML and compressed MXL. You can also drop a file onto the piano. **Export FLAC** saves one complete performance at 24-bit, 48 kHz stereo. Files are processed locally. **Sound** also has live MIDI input and stereo WAV export.
@@ -71,11 +73,11 @@ Open [127.0.0.1:4859](http://127.0.0.1:4859/). Use a recent desktop browser with
 | `npm run build` | Static site in `dist/`, ready to host over HTTPS |
 | `npm start` | Serve an existing build on loopback |
 | `npm run portable` | One self-contained `outputs/Open Grand.html`, about 20 MiB |
-| `npm run midi` | Six reconstructed MIDI files, notices and checksums in `outputs/MIDI/` |
+| `npm run midi` | Seven reconstructed MIDI files, notices and checksums in `outputs/MIDI/` |
 | `npm test` | Core mechanics, geometry, playback and solver checks |
 | `npm run benchmark` | [Silent Chrome playback timings](docs/performance.md), with optional extra tabs |
 
-The offline file includes all seven scores and runs without a server. See [building and testing](CONTRIBUTING.md) for browser tests, optional tools and smaller deployments.
+The offline file built from source includes all eight scores and runs without a server. See [building and testing](CONTRIBUTING.md) for browser tests, optional tools and smaller deployments.
 
 ## Inside the instrument
 

@@ -14,7 +14,8 @@ player include a combined `licenses.txt`. Find it under **Inside the sound**.
 | Bach | [Davide Castellone, Mutopia](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=550), public domain, and [Kyle Rother, University of Cape Town](https://hdl.handle.net/11427/13106), CC BY 4.0 | Paired MusicXML score, performance timing and the fugue in the film |
 | Mendelssohn | [Julius Rietz edition](https://el-atril.com/partituras/Mendelssohn/Mendelssohn_Op_67.pdf), public domain | New MusicXML transcription |
 | Tchaikovsky | *The Nutcracker Suite*, concert arrangement by Mikhail Pletnev, performed by [Yeol Eum Son](https://www.youtube.com/watch?v=TCXFbH2rDtI) | Piano Fit MIDI transcription of three dances |
-| Recordings used for listening | [Six reference performances](music.md) | Timing, voicing and pedal estimates. The concert audio stays outside this distribution. |
+| Lady Gaga & Bruno Mars | *Die With A Smile*, arranged and performed by [Riyandi Kusuma](https://www.youtube.com/watch?v=IGhWoBfQWmQ) | Piano Fit MIDI transcription |
+| Recordings used for listening | [Seven reference performances](music.md) | Timing, voicing and pedal estimates. The concert audio stays outside this distribution. |
 | Typography | EB Garamond and Outfit, SIL Open Font License | Locally bundled WOFF2 files and film titles |
 | Libraries and mark | Three.js, meshoptimizer, Earcut, Delaunator, robust-predicates, MIDI and notation libraries, Primer Octicons and supporting tools | [Build and license assembly](../tools/build.mjs) and [software notices](../NOTICE.txt) |
 

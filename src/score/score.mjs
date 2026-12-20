@@ -27,6 +27,7 @@ const studies = [
   { id:'bach', performanceID:'bach', title:'Prelude & Fugue in C minor', composer:'J. S. Bach', catalogue:'WTC I · BWV 847', file:'bach-bwv847.musicxml' },
   { id:'mendelssohn', performanceID:'wang', title:'Song Without Words', menuTitle:'Song Without Words · Op. 67 No. 2', composer:'Felix Mendelssohn', catalogue:'F-sharp minor, Op. 67 No. 2', file:'mendelssohn-op67-2.musicxml' },
   { id:'nutcracker', performanceID:'son', title:'The Nutcracker Suite', composer:'P. I. Tchaikovsky', catalogue:'Three dances · arr. Mikhail Pletnev', file:'tchaikovsky-nutcracker.mid' },
+  { id:'smile', performanceID:'kusuma', title:'Die With A Smile', composer:'Lady Gaga & Bruno Mars', catalogue:'Piano arrangement by Riyandi Kusuma', file:'die-with-a-smile.mid' },
 ]
 const finale = { id:'bells', title:'Vesper Bells', composer:'6.3 Astra Original', catalogue:'Étude in D-flat major', file:'vesper-bells.musicxml' }
 
