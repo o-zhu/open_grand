@@ -18,6 +18,8 @@ class Processor final : public juce::AudioProcessor, private juce::MidiKeyboardS
         add("pedal","Sustain depth",0,100,10,"%");
         result.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"touch",1},
             "Touch",juce::StringArray{"Balanced","Gentle","Linear","Original"},0));
+        result.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"cpu",1},
+            "CPU Mode",juce::StringArray{"Eco","Balanced","Full"},1));
         return result;
     }
 public:
@@ -58,6 +60,7 @@ public:
     void prepareToPlay(double sr,int) override {
         rate=juce::jlimit(8000,192000,juce::roundToInt(sr));
         p->init(rate);
+        p->setCpuMode(juce::roundToInt(cpuMode->load()));
         slew=1-std::exp(-1.f/(.008f*rate));
         gain=juce::Decibels::decibelsToGain(volume->load());
         width=spread->load()*.01f;
@@ -85,6 +88,7 @@ public:
         targetWidth=spread->load()*.01f;
         targetMix=space->load()*.01f;
         p->colour=22*tone->load();
+        p->setCpuMode(juce::roundToInt(cpuMode->load()));
         updatePedal();
         int start1,n1,start2,n2;
         queue.prepareToRead(queue.getNumReady(),start1,n1,start2,n2);
@@ -115,7 +119,8 @@ private:
     std::unique_ptr<Lune> p=std::make_unique<Lune>();
     std::atomic<float> *volume=state.getRawParameterValue("gain"), *tone=state.getRawParameterValue("tone"),
         *space=state.getRawParameterValue("room"), *spread=state.getRawParameterValue("width"),
-        *depth=state.getRawParameterValue("pedal"), *touch=state.getRawParameterValue("touch");
+        *depth=state.getRawParameterValue("pedal"), *touch=state.getRawParameterValue("touch"),
+        *cpuMode=state.getRawParameterValue("cpu");
     std::array<std::atomic<bool>,128> display{};
     std::array<unsigned,128> owners{};
     std::atomic<bool> stop{false};

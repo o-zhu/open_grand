@@ -189,10 +189,10 @@ class GrandEditor final : public juce::AudioProcessorEditor, private juce::Timer
     Link github{"GitHub","https://github.com/o-zhu/open_grand",Marks::github};
     Link support{"Ko-fi","https://ko-fi.com/oliverzhu",Marks::kofi};
     juce::TextButton stop{"All notes off"};
-    juce::ComboBox preset, touch;
+    juce::ComboBox preset, touch, cpu;
     juce::Slider knobs[5];
     std::unique_ptr<APVTS::SliderAttachment> bindings[5];
-    std::unique_ptr<APVTS::ComboBoxAttachment> touchBinding;
+    std::unique_ptr<APVTS::ComboBoxAttachment> touchBinding, cpuBinding;
     float level = 0;
     juce::Rectangle<int> meter {37, 221, 223, 6};
 
@@ -259,7 +259,7 @@ public:
         preset.setName("Preset");
         preset.setTextWhenNothingSelected("Custom");
         for (int i=0; i<int(std::size(library)); ++i) preset.addItem(library[i].name,i+1);
-        preset.setBounds(37,148,185,38);
+        preset.setBounds(37,148,160,38);
         preset.onChange = [this]
         {
             int n = preset.getSelectedId()-1;
@@ -275,8 +275,13 @@ public:
         addAndMakeVisible(touch);
         touch.setName("Touch");
         touch.addItemList({"Balanced","Gentle","Linear","Original"},1);
-        touch.setBounds(236,148,143,38);
+        touch.setBounds(209,148,125,38);
         touchBinding = std::make_unique<APVTS::ComboBoxAttachment>(p.state,"touch",touch);
+        addAndMakeVisible(cpu);
+        cpu.setName("CPU Mode");
+        cpu.addItemList({"Eco","Balanced","Full"},1);
+        cpu.setBounds(346,148,125,38);
+        cpuBinding = std::make_unique<APVTS::ComboBoxAttachment>(p.state,"cpu",cpu);
         addAndMakeVisible(github);
         addAndMakeVisible(support);
         github.setBounds(395,209,34,30);
@@ -322,7 +327,8 @@ public:
             g.setColour(ash);
             g.setFont(font(12,.15f));
             g.drawSingleLineText("PRESET",37,137);
-            g.drawSingleLineText("TOUCH",236,137);
+            g.drawSingleLineText("TOUCH",209,137);
+            g.drawSingleLineText("CPU",346,137);
             g.setColour(C(0xff393532));
             g.fillRoundedRectangle(meter.toFloat(),2);
             float db = juce::Decibels::gainToDecibels(level,-60.f);
