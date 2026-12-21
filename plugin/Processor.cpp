@@ -18,6 +18,8 @@ class Processor final : public juce::AudioProcessor, private juce::MidiKeyboardS
         add("pedal","Sustain depth",0,100,10,"%");
         result.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"touch",1},
             "Touch",juce::StringArray{"Balanced","Gentle","Linear","Original"},0));
+        result.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"cpu",2},
+            "CPU Mode",juce::StringArray{"Eco","Balanced","Full"},1));
         return result;
     }
 public:
@@ -52,12 +54,29 @@ public:
         if(auto x=state.copyState().createXml()) copyXmlToBinary(*x,data);
     }
     void setStateInformation(const void* data,int size) override {
-        if(auto x=getXmlFromBinary(data,size); x && x->hasTagName("OpenGrand"))
-            state.replaceState(juce::ValueTree::fromXml(*x));
+        if(auto x=getXmlFromBinary(data,size); x && x->hasTagName("OpenGrand")) {
+            auto tree=juce::ValueTree::fromXml(*x);
+            bool hasCpu=false;
+            for(int i=0;i<tree.getNumChildren();++i) {
+                auto child=tree.getChild(i);
+                if(child.hasType("PARAM") && child.getProperty("id").toString()=="cpu") {
+                    hasCpu=true;
+                    break;
+                }
+            }
+            if(!hasCpu) {
+                juce::ValueTree cpuParam("PARAM");
+                cpuParam.setProperty("id","cpu",nullptr);
+                cpuParam.setProperty("value",2.0f,nullptr);
+                tree.appendChild(cpuParam,nullptr);
+            }
+            state.replaceState(tree);
+        }
     }
     void prepareToPlay(double sr,int) override {
         rate=juce::jlimit(8000,192000,juce::roundToInt(sr));
         p->init(rate);
+        p->setCpuMode(juce::roundToInt(cpuMode->load()));
         slew=1-std::exp(-1.f/(.008f*rate));
         gain=juce::Decibels::decibelsToGain(volume->load());
         width=spread->load()*.01f;
@@ -85,6 +104,7 @@ public:
         targetWidth=spread->load()*.01f;
         targetMix=space->load()*.01f;
         p->colour=22*tone->load();
+        p->setCpuMode(juce::roundToInt(cpuMode->load()));
         updatePedal();
         int start1,n1,start2,n2;
         queue.prepareToRead(queue.getNumReady(),start1,n1,start2,n2);
@@ -115,7 +135,8 @@ private:
     std::unique_ptr<Lune> p=std::make_unique<Lune>();
     std::atomic<float> *volume=state.getRawParameterValue("gain"), *tone=state.getRawParameterValue("tone"),
         *space=state.getRawParameterValue("room"), *spread=state.getRawParameterValue("width"),
-        *depth=state.getRawParameterValue("pedal"), *touch=state.getRawParameterValue("touch");
+        *depth=state.getRawParameterValue("pedal"), *touch=state.getRawParameterValue("touch"),
+        *cpuMode=state.getRawParameterValue("cpu");
     std::array<std::atomic<bool>,128> display{};
     std::array<unsigned,128> owners{};
     std::atomic<bool> stop{false};
