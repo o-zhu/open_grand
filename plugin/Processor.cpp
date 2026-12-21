@@ -18,7 +18,7 @@ class Processor final : public juce::AudioProcessor, private juce::MidiKeyboardS
         add("pedal","Sustain depth",0,100,10,"%");
         result.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"touch",1},
             "Touch",juce::StringArray{"Balanced","Gentle","Linear","Original"},0));
-        result.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"cpu",1},
+        result.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"cpu",2},
             "CPU Mode",juce::StringArray{"Eco","Balanced","Full"},1));
         return result;
     }
@@ -54,8 +54,24 @@ public:
         if(auto x=state.copyState().createXml()) copyXmlToBinary(*x,data);
     }
     void setStateInformation(const void* data,int size) override {
-        if(auto x=getXmlFromBinary(data,size); x && x->hasTagName("OpenGrand"))
-            state.replaceState(juce::ValueTree::fromXml(*x));
+        if(auto x=getXmlFromBinary(data,size); x && x->hasTagName("OpenGrand")) {
+            auto tree=juce::ValueTree::fromXml(*x);
+            bool hasCpu=false;
+            for(int i=0;i<tree.getNumChildren();++i) {
+                auto child=tree.getChild(i);
+                if(child.hasType("PARAM") && child.getProperty("id").toString()=="cpu") {
+                    hasCpu=true;
+                    break;
+                }
+            }
+            if(!hasCpu) {
+                juce::ValueTree cpuParam("PARAM");
+                cpuParam.setProperty("id","cpu",nullptr);
+                cpuParam.setProperty("value",2.0f,nullptr);
+                tree.appendChild(cpuParam,nullptr);
+            }
+            state.replaceState(tree);
+        }
     }
     void prepareToPlay(double sr,int) override {
         rate=juce::jlimit(8000,192000,juce::roundToInt(sr));

@@ -6,14 +6,18 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+option(OPEN_GRAND_AVX2 "Enable AVX2 instructions on MSVC x64" ON)
+
 if(MSVC)
     add_compile_options(
         $<$<CONFIG:Release>:/O2>
         $<$<CONFIG:Release>:/Oi>
         $<$<CONFIG:Release>:/Ot>
-        /arch:AVX2
         /fp:precise
     )
+    if(OPEN_GRAND_AVX2)
+        add_compile_options(/arch:AVX2)
+    endif()
     add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
 endif()
 

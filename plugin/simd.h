@@ -24,12 +24,6 @@
 #define LUNE_HAS_AVX2 0
 #endif
 
-#if defined(__FMA__) || (defined(_MSC_VER) && defined(__AVX2__))
-#define LUNE_HAS_FMA 1
-#else
-#define LUNE_HAS_FMA 0
-#endif
-
 namespace lune_simd {
 
 struct LUNE_ALIGN16 Vec4 {
@@ -99,30 +93,6 @@ LUNE_FORCE_INLINE Vec4 operator*(float s, Vec4 a) { return a * s; }
 LUNE_FORCE_INLINE Vec4 operator+(Vec4 a, float s) { return a + Vec4(s); }
 LUNE_FORCE_INLINE Vec4 operator-(Vec4 a, float s) { return a - Vec4(s); }
 
-LUNE_FORCE_INLINE Vec4 fmadd(Vec4 a, Vec4 b, Vec4 c) {
-#if LUNE_HAS_FMA && defined(LUNE_X86_SIMD)
-    return _mm_fmadd_ps(a.v, b.v, c.v);
-#else
-    return a * b + c;
-#endif
-}
-
-LUNE_FORCE_INLINE Vec4 fnmadd(Vec4 a, Vec4 b, Vec4 c) {
-#if LUNE_HAS_FMA && defined(LUNE_X86_SIMD)
-    return _mm_fnmadd_ps(a.v, b.v, c.v);
-#else
-    return c - a * b;
-#endif
-}
-
-LUNE_FORCE_INLINE Vec4 fmsub(Vec4 a, Vec4 b, Vec4 c) {
-#if LUNE_HAS_FMA && defined(LUNE_X86_SIMD)
-    return _mm_fmsub_ps(a.v, b.v, c.v);
-#else
-    return a * b - c;
-#endif
-}
-
 LUNE_FORCE_INLINE float sum(Vec4 a) {
 #if defined(LUNE_X86_SIMD)
     __m128 shuf = _mm_movehl_ps(a.v, a.v);
@@ -134,8 +104,25 @@ LUNE_FORCE_INLINE float sum(Vec4 a) {
 #endif
 }
 
-struct LUNE_ALIGN32 Vec8 {
+LUNE_FORCE_INLINE float max_abs(Vec4 a) {
+#if defined(LUNE_X86_SIMD)
+    __m128 mask = _mm_castsi128_ps(_mm_set1_epi32(0x7fffffff));
+    __m128 m = _mm_and_ps(a.v, mask);
+    m = _mm_max_ps(m, _mm_movehl_ps(m, m));
+    m = _mm_max_ss(m, _mm_shuffle_ps(m, m, _MM_SHUFFLE(1, 1, 1, 1)));
+    return _mm_cvtss_f32(m);
+#else
+    float m = 0.f;
+    for (int i = 0; i < 4; ++i) {
+        float x = std::fabs(a[i]);
+        if (x > m) m = x;
+    }
+    return m;
+#endif
+}
+
 #if LUNE_HAS_AVX2 && defined(LUNE_X86_SIMD)
+struct LUNE_ALIGN32 Vec8 {
     __m256 v;
 
     LUNE_FORCE_INLINE Vec8() = default;
@@ -172,77 +159,25 @@ struct LUNE_ALIGN32 Vec8 {
     LUNE_FORCE_INLINE Vec8& operator-=(Vec8 o) { v = _mm256_sub_ps(v, o.v); return *this; }
     LUNE_FORCE_INLINE Vec8& operator*=(Vec8 o) { v = _mm256_mul_ps(v, o.v); return *this; }
     LUNE_FORCE_INLINE Vec8& operator*=(float s) { v = _mm256_mul_ps(v, _mm256_set1_ps(s)); return *this; }
-#else
-    Vec4 lo, hi;
 
-    LUNE_FORCE_INLINE Vec8() = default;
-    LUNE_FORCE_INLINE Vec8(Vec4 l, Vec4 h) : lo(l), hi(h) {}
-    LUNE_FORCE_INLINE explicit Vec8(float s) : lo(s), hi(s) {}
-    LUNE_FORCE_INLINE Vec8(float a0, float a1, float a2, float a3,
-                           float a4, float a5, float a6, float a7)
-        : lo(a0, a1, a2, a3), hi(a4, a5, a6, a7) {}
-
-    LUNE_FORCE_INLINE static Vec8 zero() { return Vec8(Vec4::zero(), Vec4::zero()); }
-    LUNE_FORCE_INLINE static Vec8 load(const float* p) { return Vec8(Vec4::loadu(p), Vec4::loadu(p + 4)); }
-    LUNE_FORCE_INLINE static Vec8 loadu(const float* p) { return Vec8(Vec4::loadu(p), Vec4::loadu(p + 4)); }
-    LUNE_FORCE_INLINE void store(float* p) const { lo.storeu(p); hi.storeu(p + 4); }
-    LUNE_FORCE_INLINE void storeu(float* p) const { lo.storeu(p); hi.storeu(p + 4); }
-
-    LUNE_FORCE_INLINE float operator[](int i) const { return i < 4 ? lo[i] : hi[i - 4]; }
-    LUNE_FORCE_INLINE float& operator[](int i) { return i < 4 ? lo[i] : hi[i - 4]; }
-
-    LUNE_FORCE_INLINE Vec8 operator+(Vec8 o) const { return Vec8(lo + o.lo, hi + o.hi); }
-    LUNE_FORCE_INLINE Vec8 operator-(Vec8 o) const { return Vec8(lo - o.lo, hi - o.hi); }
-    LUNE_FORCE_INLINE Vec8 operator*(Vec8 o) const { return Vec8(lo * o.lo, hi * o.hi); }
-    LUNE_FORCE_INLINE Vec8 operator*(float s) const { return Vec8(lo * s, hi * s); }
-    LUNE_FORCE_INLINE Vec8& operator+=(Vec8 o) { lo += o.lo; hi += o.hi; return *this; }
-    LUNE_FORCE_INLINE Vec8& operator-=(Vec8 o) { lo -= o.lo; hi -= o.hi; return *this; }
-    LUNE_FORCE_INLINE Vec8& operator*=(Vec8 o) { lo *= o.lo; hi *= o.hi; return *this; }
-    LUNE_FORCE_INLINE Vec8& operator*=(float s) { lo *= s; hi *= s; return *this; }
-#endif
+    LUNE_FORCE_INLINE void zero_hi4() {
+        const __m256 mask = _mm256_castsi256_ps(_mm256_setr_epi32(-1, -1, -1, -1, 0, 0, 0, 0));
+        v = _mm256_and_ps(v, mask);
+    }
 };
 
 LUNE_FORCE_INLINE Vec8 operator*(float s, Vec8 a) { return a * s; }
 LUNE_FORCE_INLINE Vec8 operator+(Vec8 a, float s) { return a + Vec8(s); }
 LUNE_FORCE_INLINE Vec8 operator-(Vec8 a, float s) { return a - Vec8(s); }
 
-LUNE_FORCE_INLINE Vec8 fmadd(Vec8 a, Vec8 b, Vec8 c) {
-#if LUNE_HAS_FMA && defined(LUNE_X86_SIMD)
-    return _mm256_fmadd_ps(a.v, b.v, c.v);
-#else
-    return Vec8(fmadd(a.lo, b.lo, c.lo), fmadd(a.hi, b.hi, c.hi));
-#endif
-}
-
-LUNE_FORCE_INLINE Vec8 fnmadd(Vec8 a, Vec8 b, Vec8 c) {
-#if LUNE_HAS_FMA && defined(LUNE_X86_SIMD)
-    return _mm256_fnmadd_ps(a.v, b.v, c.v);
-#else
-    return Vec8(fnmadd(a.lo, b.lo, c.lo), fnmadd(a.hi, b.hi, c.hi));
-#endif
-}
-
-LUNE_FORCE_INLINE Vec8 fmsub(Vec8 a, Vec8 b, Vec8 c) {
-#if LUNE_HAS_FMA && defined(LUNE_X86_SIMD)
-    return _mm256_fmsub_ps(a.v, b.v, c.v);
-#else
-    return Vec8(fmsub(a.lo, b.lo, c.lo), fmsub(a.hi, b.hi, c.hi));
-#endif
-}
-
 LUNE_FORCE_INLINE float sum(Vec8 a) {
-#if LUNE_HAS_AVX2 && defined(LUNE_X86_SIMD)
     __m128 hi = _mm256_extractf128_ps(a.v, 1);
     __m128 lo = _mm256_castps256_ps128(a.v);
     __m128 s4 = _mm_add_ps(lo, hi);
     return sum(Vec4(s4));
-#else
-    return sum(a.lo) + sum(a.hi);
-#endif
 }
 
 LUNE_FORCE_INLINE float max_abs(Vec8 a) {
-#if LUNE_HAS_AVX2 && defined(LUNE_X86_SIMD)
     __m256 mask = _mm256_castsi256_ps(_mm256_set1_epi32(0x7fffffff));
     __m256 ab = _mm256_and_ps(a.v, mask);
     __m128 hi = _mm256_extractf128_ps(ab, 1);
@@ -251,14 +186,7 @@ LUNE_FORCE_INLINE float max_abs(Vec8 a) {
     m = _mm_max_ps(m, _mm_movehl_ps(m, m));
     m = _mm_max_ss(m, _mm_shuffle_ps(m, m, _MM_SHUFFLE(1, 1, 1, 1)));
     return _mm_cvtss_f32(m);
-#else
-    float m = 0.f;
-    for (int i = 0; i < 8; ++i) {
-        float x = std::fabs(a[i]);
-        if (x > m) m = x;
-    }
-    return m;
-#endif
 }
+#endif
 
 } // namespace lune_simd
