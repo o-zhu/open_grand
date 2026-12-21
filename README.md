@@ -10,6 +10,10 @@ Open Grand is a playable concert grand for the browser. Follow one note from a f
 
 Open the single HTML file in a desktop browser to play all seven scores offline. For an Apple silicon Mac with macOS 12 or later, the [native edition](https://github.com/o-zhu/open_grand/tree/main/plugin) brings the same full-rate Lune Physical engine to your audio host. Check the installation notes for the current build.
 
+**[Windows x64 · VST3 and standalone](https://github.com/o-zhu/open_grand/releases/tag/v0.2.0-windows-x64)**
+
+Choose **AVX2** if your processor supports it or **Compatibility** if you're unsure. Both packages include the plug-in, standalone app and an example MIDI performance.
+
 ## Try this first
 
 1. Open [the opening of *Clair de lune*](https://open-grand.zhuou557737.chatgpt.site/?piece=debussy&t=0&camera=exploded). Press **Play** and drag to orbit. Find the moving hammer heads below the plate.
@@ -104,4 +108,4 @@ Open Grand grew out of three days of work across several chats. GPT-6.3 Astra in
 
 The original project code and documentation are released under the [MIT License](LICENSE). Keep the [third-party notices](NOTICE.txt) and [score credits](assets/score/NOTICE.txt) with redistributions. The piano and room references used for calibration, including their adaptations here, carry [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) attribution requirements. Editions, fonts and software have their own terms. See the [asset guide](docs/credits.md).
 
-The [Mac binaries](plugin/NOTICES.md) combine the MIT-licensed piano with JUCE under the GNU Affero GPL v3. The matching native source archive is available with each Mac release.
+The [Mac](plugin/NOTICES.md) and [Windows](https://github.com/o-zhu/open_grand/releases/tag/v0.2.0-windows-x64) binaries combine the MIT-licensed piano with JUCE under the GNU Affero GPL v3. Each native release includes its matching source archive.
