@@ -60,6 +60,50 @@ uv run --with pedalboard,numpy,mido plugin/audition.py plugin/build/previews "$a
 
 GrandCheck captures the editor and checks state recall, instance isolation, note offsets and reset. GrandParity compares the adapter to the C implementation after aligning strike timing. The Audio Unit host measures offline block processing with synthetic MIDI and writes a stereo 24-bit WAV. The VST3 host renders the supplied Afterlight MIDI clip with each preset and a common 6× listening gain. To validate an installed AU separately, run `auval -v aumu Ogpn OZhu` after registration.
 
+## Linux source build
+
+The JUCE plug-in and standalone sources also build on desktop Linux with GCC
+and ALSA. There is no prebuilt Linux package in the release archive yet. The
+build below was verified on Ubuntu 26.04 with GCC 15 and JUCE 8.0.10.
+
+Install CMake 3.22 or later, Ninja, a C++20 compiler, Python 3, and the JUCE
+Linux development packages (Ubuntu/Debian names):
+
+```sh
+sudo apt install cmake ninja-build g++ python3 git \
+  libasound2-dev libgl1-mesa-dev \
+  libx11-dev libxext-dev libxrandr-dev libxinerama-dev \
+  libxcursor-dev libxcomposite-dev libxrender-dev \
+  libfreetype-dev libfontconfig-dev
+```
+
+From the repository root, configure and build:
+
+```sh
+cmake -S plugin -B plugin/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build plugin/build --parallel 6
+```
+
+Append `-DJUCE_DIR="$PWD/JUCE"` to the configure command to use a local JUCE
+8.0.10 checkout instead of fetching it. The build writes:
+
+- `plugin/build/Grand_artefacts/Release/Standalone/Open Grand`
+- `plugin/build/Grand_artefacts/Release/VST3/Open Grand.vst3`
+
+Run the checks and solver parity test:
+
+```sh
+cmake --build plugin/build --target GrandCheck GrandParity --parallel 4
+ctest --test-dir plugin/build -V
+```
+
+On Linux the standalone uses ALSA. Its stock JUCE shell starts with the
+default playback device and does not auto-enable MIDI inputs, so open
+**Options → Audio/MIDI Settings...** to choose the output device and tick
+your controller's input. For low latency, choose the interface's hardware
+ALSA device rather than the PipeWire/PulseAudio default and use a 64- or
+128-frame buffer. `GrandCheck` and `GrandParity` both pass on Linux.
+
 ## Engine
 
 The [adapter](adapt.py) expands the [shared C solver](../src/audio/lune/piano.c) into a per-instance C++ type in the build tree. MIDI arrives at a host sample offset, so the plug-in omits modeled pre-strike travel. The full-rate engine shares precomputed rotations, updates one damper per key event, batches independent string and room modes and evaluates four reflection samples together. Preserve the bundle ID, AU codes and parameter IDs for saved sessions.

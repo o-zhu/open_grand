@@ -1001,6 +1001,9 @@ src = (
     + src
 )
 
+# GCC rejects the stray `inline` left on the line before both #if branches.
+src = src.replace("inline \n#if LUNE_HAS_AVX2", "#if LUNE_HAS_AVX2")
+
 macros = re.findall(r"^#define (\w+)", src, flags=re.M)
 out_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent / "build/Lune.inc"
 out_path.parent.mkdir(parents=True, exist_ok=True)
