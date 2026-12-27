@@ -12,7 +12,7 @@ Open the single HTML file in a desktop browser to play all seven scores offline.
 
 **[Windows x64 · VST3 and standalone](https://github.com/o-zhu/open_grand/releases/tag/v0.2.0-windows-x64)**
 
-Choose **AVX2** if your processor supports it or **Compatibility** if you're unsure. Both packages include the plug-in, standalone app and an example MIDI performance.
+Choose **AVX2** if your processor supports it or **Compatibility** if you're unsure. Both packages include the plug-in, standalone app and an example MIDI performance. [Installation in English and French](plugin/Windows.md).
 
 ## Try this first
 
