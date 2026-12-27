@@ -1,4 +1,5 @@
 #include "Lune.inc"
+#include "ModelFile.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -118,9 +119,13 @@ const char* modeName(int mode) {
 }
 } // namespace
 
+#ifdef _WIN32
+int wmain(int argc, wchar_t** argv) {
+#else
 int main(int argc, char** argv) {
+#endif
     if (argc != 2) {
-        std::fprintf(stderr, "Usage: %s <path/to/lune.bin>\n", argv[0]);
+        std::fprintf(stderr, "Usage: GrandBench <path/to/lune.bin>\n");
         return 1;
     }
 
@@ -128,17 +133,7 @@ int main(int argc, char** argv) {
     const size_t bytes = static_cast<size_t>(probe->parameterBytes());
     std::vector<unsigned char> modelBytes(bytes);
 
-    std::FILE* f = std::fopen(argv[1], "rb");
-    if (!f) {
-        std::fprintf(stderr, "Failed to open %s\n", argv[1]);
-        return 2;
-    }
-    if (std::fread(modelBytes.data(), 1, bytes, f) != bytes) {
-        std::fclose(f);
-        std::fprintf(stderr, "Failed to read %zu bytes from %s\n", bytes, argv[1]);
-        return 2;
-    }
-    std::fclose(f);
+    if (!readModel(argv[1], modelBytes.data(), bytes)) return 2;
 
     std::printf("Open Grand Bench | %d Hz | %d-sample block (%.1f us RT budget) | Room=100%% | CC64=127 | ff chords\n",
                 kSampleRate, kBlockSize, kBudgetUs);

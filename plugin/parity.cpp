@@ -1,5 +1,6 @@
 #include <cstring>
 #include "Lune.inc"
+#include "ModelFile.h"
 #include <algorithm>
 #include <cstdio>
 #include <memory>
@@ -12,12 +13,14 @@ void* params();
 void space(int);
 void controls(float,float,float,int);
 }
+#ifdef _WIN32
+int wmain(int argc,wchar_t** argv){
+#else
 int main(int argc,char** argv){
+#endif
     if(argc!=2)return 1;
     auto n=std::make_unique<Lune>();
-    auto file=fopen(argv[1],"rb");
-    if(!file||fread(params(),n->parameterBytes(),1,file)!=1)return 2;
-    fclose(file);
+    if(!readModel(argv[1],params(),n->parameterBytes()))return 2;
     std::memcpy(n->params(),params(),n->parameterBytes());
     alignFlight();
     for(int hz:{44100,48000,96000,192000}){
@@ -49,4 +52,5 @@ int main(int argc,char** argv){
         printf("%d Hz max difference %.8g, relative RMS %.8g\n",hz,peak,sqrt(error/power));
         if(!(power>0 && error/power<1e-10 && peak<.00001f))return 3;
     }
+    return 0; // Only main has a standard implicit return.
 }

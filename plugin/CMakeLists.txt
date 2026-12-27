@@ -188,6 +188,17 @@ target_include_directories(GrandParity PRIVATE ${CMAKE_CURRENT_BINARY_DIR} ${CMA
 add_executable(GrandBench EXCLUDE_FROM_ALL bench.cpp ${CMAKE_CURRENT_BINARY_DIR}/Lune.inc)
 target_include_directories(GrandBench PRIVATE ${CMAKE_CURRENT_BINARY_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
 
+if(MINGW)
+    target_link_options(GrandParity PRIVATE -municode)
+    target_link_options(GrandBench PRIVATE -municode)
+endif()
+
 enable_testing()
 add_test(NAME SolverParity COMMAND GrandParity ${AUDIO}/lune.bin)
 add_test(NAME PluginChecks COMMAND GrandCheck)
+if(WIN32)
+    # A single legacy code page cannot represent both scripts.
+    set(UNICODE_MODEL "${CMAKE_CURRENT_BINARY_DIR}/Piano 한글 ไทย/lune.bin")
+    configure_file("${AUDIO}/lune.bin" "${UNICODE_MODEL}" COPYONLY)
+    add_test(NAME SolverParityUnicodePath COMMAND GrandParity "${UNICODE_MODEL}")
+endif()
